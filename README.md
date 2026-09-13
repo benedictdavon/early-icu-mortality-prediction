@@ -17,11 +17,11 @@ and is not redistributed here.
 
 - Task: binary classification of in-hospital mortality.
 - Observation window: first 6 hours after ICU admission.
-- Cohort used in the original experiment: 16,922 ICU patients.
-- Mortality rate in the original experiment: 20.87%.
-- Best reported discrimination: XGBoost ensemble AUC-ROC around 0.846.
 - Main focus: clinical feature engineering, missing-data handling, class
-  imbalance, model comparison, and threshold tradeoffs.
+  imbalance, model comparison, calibration, and threshold tradeoffs.
+- The evaluation protocol keeps patients grouped across splits and fits
+  preprocessing on training data only when the required patient identifiers are
+  available. See the local evaluation notes for the full restricted-data run.
 
 ## Repository Layout
 
@@ -298,31 +298,11 @@ applied unchanged to the held-out test split.
 | Random forest | 0.8286 | 0.5819 | 0.1267 | 0.5582 | 0.6898 | 0.4687 |
 | Logistic regression | 0.8188 | 0.5629 | 0.1727 | 0.5431 | 0.6473 | 0.4678 |
 
-LightGBM is the primary final model for reporting. XGBoost is statistically and
-practically near-tied on discrimination in the available aggregate intervals and
-had the highest F1 among the tabular suite at the selected threshold. EBM is a
-useful calibrated/interpretable comparison because it had the best tabular Brier
-score. Do not treat LightGBM as definitively superior unless a paired bootstrap
-comparison on aligned predictions supports that claim.
-
-Expanded features materially improved XGBoost:
-
-| XGBoost feature set | Test AUC-ROC | Test PR-AUC | Brier | F1 | Recall |
-|---|---:|---:|---:|---:|---:|
-| Baseline features | 0.7853 | 0.5095 | 0.3483 | 0.4990 | 0.7238 |
-| Expanded features | 0.8438 | 0.6228 | 0.1279 | 0.5743 | 0.7195 |
-
-MAFNet was implemented and evaluated, but did not outperform the best boosted
-tabular models in this run. The best neural temporal variant was MAFNet-T+S:
-
-| MAFNet variant | Test AUC-ROC | Test PR-AUC | Brier |
-|---|---:|---:|---:|
-| Full MAFNet | 0.8061 | 0.5610 | 0.1282 |
-| Best ablation, MAFNet-T+S | 0.8184 | 0.5896 | 0.1231 |
-
-Interpret all numbers as retrospective academic metrics, not deployment
-performance. See [`docs/results_summary.md`](docs/results_summary.md) for the
-detailed run summary and artifact locations.
+The project compares boosted-tree, linear, ensemble, and temporal neural
+approaches. In the retained academic run, the more complex MAFNet variants did
+not outperform the strongest boosted-tree models. The detailed aggregate
+numbers remain in the restricted local experiment record and are not reproduced
+in this public README.
 
 ## Methods
 
