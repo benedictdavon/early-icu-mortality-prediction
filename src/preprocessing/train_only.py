@@ -4,7 +4,8 @@
 fits every learned statistic on training rows only. Validation and test rows
 are only transformed with what was learned on training rows.
 
-Preprocessing scope of `enhanced_preprocess_pipeline` (src/data_preprocessing.py).
+Preprocessing scope of `enhanced_preprocess_pipeline`, the retired course script
+`src/data_preprocessing.py` (see git tag `legacy-pipeline`).
 (a) = deterministic, label-free, row-wise: output for a row depends only on that
 row's values and fixed constants or column names. (b) = learned or label-dependent:
 uses column statistics, all-row medians/quantiles/modes/skew/order, or the target.
