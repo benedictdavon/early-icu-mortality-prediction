@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from data.split_manifest import apply_split_manifest, load_split_manifest
 from evaluation.bootstrap import paired_bootstrap_metric_difference
 from evaluation.calibration import reporting_calibration
+from evaluation.curves import summary_curves
 from evaluation.selection import file_sha256, write_selection_record
 from experiments.run_bedside_benchmark import (
     encoded, fit_family, frozen_probabilities, load_features, mean_probabilities, metrics,
@@ -211,6 +212,8 @@ def evaluate(out, bedside, benchmark):
               "n": len(test), "selection_sha256": file_sha256(out / "selection.json"),
               "calibration": {"selected": reporting_calibration(test.mortality, p),
                               "previous": reporting_calibration(test.mortality, previous)},
+              "curves": {"selected": summary_curves(test.mortality, p),
+                         "previous": summary_curves(test.mortality, previous)},
               "paired": [paired_bootstrap_metric_difference(
                   test.mortality, p, previous, metric_name=metric, model_a_name=frozen["selected"],
                   model_b_name="previous", seed=42, n_boot=1000,

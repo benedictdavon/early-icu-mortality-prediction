@@ -1,0 +1,101 @@
+"""Aggregate curves and README figures, on synthetic predictions only."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from evaluation.calibration import reporting_calibration  # noqa: E402
+from evaluation.curves import summary_curves  # noqa: E402
+
+
+def _synthetic(n=2000, seed=0):
+    rng = np.random.default_rng(seed)
+    p = rng.beta(1.2, 5, size=n)
+    y = rng.binomial(1, p)
+    return y, p
+
+
+def test_summary_curves_are_on_a_fixed_grid():
+    y, p = _synthetic()
+    curves = summary_curves(y, p, n_points=101)
+    assert len(curves["roc"]["fpr"]) == len(curves["roc"]["tpr"]) == 101
+    assert len(curves["precision_recall"]["recall"]) == 101
+    tpr = curves["roc"]["tpr"]
+    assert tpr == sorted(tpr) and tpr[-1] == 1.0
+    precision = curves["precision_recall"]["precision"]
+    assert precision == sorted(precision, reverse=True)
+    assert 0.5 < curves["auc_roc"] < 1.0
+    assert curves["n"] == len(y)
+
+
+def test_summary_curves_need_both_classes():
+    with pytest.raises(ValueError):
+        summary_curves(np.zeros(20), np.linspace(0, 1, 20))
+
+
+def _metrics_files(tmp_path):
+    entries = {}
+    for name, seed in [("hybrid", 1), ("bedside", 2), ("base", 3), ("mafnet", 4)]:
+        y, p = _synthetic(seed=seed)
+        entries[name] = {"curves": summary_curves(y, p), "calibration": reporting_calibration(y, p)}
+    bedside = {
+        "selected": "hybrid_resnet",
+        **entries["bedside"],
+        "comparisons": {"base_lgb": entries["base"], "mafnet": entries["mafnet"]},
+    }
+    trajectory = {
+        "curves": {"selected": entries["hybrid"]["curves"], "previous": entries["bedside"]["curves"]},
+        "calibration": {"selected": entries["hybrid"]["calibration"],
+                        "previous": entries["bedside"]["calibration"]},
+    }
+    flow = {"prediction_hours": 6, "patients_in_extract": 500, "patients_with_icu_stays": 400,
+            "first_icu_stays": 300, "excluded_repeat_icu_stays": 100, "excluded_no_records": 10,
+            "excluded_left_icu_before_prediction": 20, "excluded_died_before_prediction": 15,
+            "final_cohort": 255}
+    meta = {"splits": {"train": {"n_rows": 153}, "validation": {"n_rows": 51}, "test": {"n_rows": 51}}}
+    paths = {}
+    for name, payload in [("bedside", bedside), ("trajectory", trajectory), ("flow", flow), ("meta", meta)]:
+        paths[name] = tmp_path / f"{name}.json"
+        paths[name].write_text(json.dumps(payload), encoding="utf-8")
+    return paths
+
+
+def test_make_figures_writes_light_and_dark_images(tmp_path):
+    import make_figures
+
+    paths = _metrics_files(tmp_path)
+    out = tmp_path / "figures"
+    make_figures.main([
+        "--bedside-metrics", str(paths["bedside"]),
+        "--trajectory-metrics", str(paths["trajectory"]),
+        "--cohort-flow", str(paths["flow"]),
+        "--split-manifest-meta", str(paths["meta"]),
+        "--output-dir", str(out),
+    ])
+    for name in ("roc_pr", "calibration", "cohort_flow"):
+        for mode in ("light", "dark"):
+            image = out / f"{name}_{mode}.png"
+            assert image.exists() and image.stat().st_size > 10_000
+    data = json.loads((out / "figure_data.json").read_text(encoding="utf-8"))
+    assert set(data["series"]) == {"trajectory_hybrid", "bedside_ensemble", "lightgbm_baseline", "mafnet"}
+    assert data["split_counts"] == {"train": 153, "validation": 51, "test": 51}
+
+
+def test_make_figures_rejects_metrics_without_curves(tmp_path):
+    import make_figures
+
+    paths = _metrics_files(tmp_path)
+    stale = json.loads(paths["bedside"].read_text(encoding="utf-8"))
+    del stale["curves"]
+    paths["bedside"].write_text(json.dumps(stale), encoding="utf-8")
+    with pytest.raises(ValueError, match="rerun the evaluate step"):
+        make_figures.load_series(paths["bedside"], paths["trajectory"])
