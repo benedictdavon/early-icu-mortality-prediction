@@ -1,6 +1,8 @@
-# Results Summary
+# June 2026 course benchmark
 
-Generated from local run `results/overnight_20260618_111652`, completed on
+These results use the original cohort and preprocessing. The [six-hour benchmark report](cohort_admission_reason.md) covers the corrected cohort and the medication comparison.
+
+Source run `results/overnight_20260618_111652`, completed on
 2026-06-18.
 
 This file records aggregate, non-row-level results only. Raw MIMIC-IV files,
@@ -14,7 +16,7 @@ artifacts must remain local and uncommitted.
 - Mortality rate: 20.87%.
 - Train/validation/test rows for model suite and MAFNet: 10,152 / 3,385 / 3,385.
 - Combined aggregate result rows: 71.
-- Final polish reports are generated locally under the run directory:
+- Local reports:
   - `results/overnight_20260618_111652/final_model_report.md`
   - `results/overnight_20260618_111652/calibration_report.md`
   - `results/overnight_20260618_111652/bootstrap_ci_report.md`
@@ -132,7 +134,7 @@ Interpretation:
   as exploratory rather than the top performer. MAFNet-T+S was the best neural
   temporal variant; full MAFNet underperformed the boosted tabular models.
 
-## Final Statistical Polish Notes
+## Statistical comparisons
 
 - Reusable bootstrap utilities now support AUC-ROC, average precision, Brier
   score, F1, recall, precision, specificity, NPV, and accuracy.
