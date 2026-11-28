@@ -54,7 +54,7 @@ missingness indicators
 prior diagnosis burden
 ```
 
-The custom model should add a new research/portfolio contribution rather than merely reimplementing XGBoost in neural-network form.
+The temporal branch tests whether intervals between measurements add information beyond the six-hour summaries used by XGBoost.
 
 ---
 
@@ -154,16 +154,7 @@ temporal attention
 self-supervised reconstruction of sparse clinical trajectories
 ```
 
-Expected portfolio value:
-
-```text
-Even if XGBoost remains strongest, MAFNet can:
-  show advanced model design,
-  test whether temporal/missingness signals add value,
-  contribute complementary probabilities to an ensemble,
-  provide temporal attention visualizations,
-  strengthen the research narrative.
-```
+Evaluate MAFNet alone and as an ensemble component. Compare each variant on the same patients to measure the contribution of observation timing and missingness.
 
 ---
 
@@ -540,7 +531,6 @@ Reason:
 ```text
 Ignores temporal sequence and missingness timing.
 Likely weaker than GBDT on tabular features.
-Weak portfolio novelty.
 ```
 
 ## Alternative C: standard LSTM/GRU over imputed bins
@@ -732,8 +722,4 @@ No MAFNet + GBDT ensemble or stacked model was run.
 Results are exploratory: every patient has already been seen in a test partition during development.
 ```
 
-Expected portfolio story:
-
-```text
-This project combines strong boosted-tree baselines with a custom missingness-aware temporal fusion model designed for sparse first-6-hour ICU data. The final system emphasizes leakage control, calibration, threshold policy, interpretability, and honest validation.
-```
+The [bedside benchmark](bedside_benchmark.md) reports the measured contribution of the temporal checkpoint.

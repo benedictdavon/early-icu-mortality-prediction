@@ -25,4 +25,6 @@ shap==0.51.0
 tqdm==4.70.1
 PyYAML==6.0.4
 charset-normalizer==3.5.3
+filelock==4.3.2
+pyarrow==26.0.1
 pytest==9.2.0

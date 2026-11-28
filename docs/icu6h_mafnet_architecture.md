@@ -1427,3 +1427,7 @@ No ensemble was run.
 ```
 
 These results are exploratory: every patient in the cohort has already been seen in a test partition during development. See [`results_summary.md`](results_summary.md).
+
+# 18. Interpreting the temporal model
+
+Compare MAFNet with the tree baseline on the same patients using AP, AUROC and recall at the prespecified threshold. To test whether the temporal predictions contribute to the ensemble, compare paired predictions with and without the MAFNet component. The [bedside experiment](bedside_benchmark.md) reports the checkpoint and ensemble comparisons.

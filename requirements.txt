@@ -9,6 +9,8 @@ matplotlib
 seaborn
 scipy
 joblib
+filelock
+pyarrow
 shap
 tqdm
 pyyaml

@@ -1,4 +1,4 @@
-# Results Summary
+# June 2026 course benchmark
 
 > **Evidence status: exploratory.** Every patient in this cohort has already
 > been seen in a test partition whose scores were inspected during development.
@@ -7,6 +7,11 @@
 
 Generated from local run `results/corrected_001`, completed on 2026-11-26 with
 `python -m pipeline run --profile full`.
+
+The later bedside, trajectory and medication experiments build on this
+cohort and are reported separately in
+[`bedside_benchmark.md`](bedside_benchmark.md) and
+[`cohort_admission_reason.md`](cohort_admission_reason.md).
 
 This file records aggregate, non-row-level results only. Raw MIMIC-IV files,
 processed patient-level CSVs, row-level predictions, checkpoints, and model

@@ -2,9 +2,9 @@
 
 ## Intended Use
 
-This project is a retrospective machine learning study for an academic AI in
-EHR course. It explores whether ICU data available by 6 hours after admission
-can predict in-hospital mortality.
+Retrospective research on whether ICU data available six hours after ICU
+admission can predict in-hospital mortality. The project began as an academic
+AI in EHR course assignment.
 
 ## Not Intended For
 
@@ -13,61 +13,88 @@ not be used for triage, treatment decisions, alarm generation, or deployment in
 care settings without external validation, calibration, governance review, and
 clinical safety evaluation.
 
-## Data
+## Population and Outcome
 
-The project uses a course-provided subset derived from MIMIC-IV. MIMIC-IV is
-credentialed health data and is not redistributed in this repository.
+The data are a course-provided MIMIC-IV extract. MIMIC-IV is credentialed
+health data and is not redistributed in this repository.
 
-The latest cohort has 16,651 first ICU stays whose patients were alive and still
-in the ICU at the 6-hour prediction time. In-hospital mortality is 18.18%.
+The cohort uses the first ICU stay for each patient. The prediction time is six
+hours after ICU admission, and patients must be alive and still in the ICU at
+that time. The positive outcome is death during the index hospital admission.
+Of 16,651 eligible patients, 3,027 died in hospital (18.18%).
 
-## Model Families
+## Models
 
-- Logistic regression
-- Random forest
-- ExtraTrees
-- XGBoost
-- LightGBM
-- CatBoost and EBM (optional backends)
-- ICU6H-MAFNet, a missingness-aware temporal fusion network, in static-only,
-  temporal+static and full variants
+- **Bedside ensemble.** Fixed-weight probability average of LightGBM (25%),
+  XGBoost (25%), a residual MLP (35%) and MAFNet-T+S (15%). The tabular models
+  use physiology, admission context, structured bedside assessments (GCS, RASS,
+  exam findings, respiratory support) and additional labs, and each averages
+  seeds 1, 2 and 3.
+- **Trajectory hybrid.** Equal-weight average of the frozen bedside ensemble and
+  three models (LightGBM, XGBoost, residual MLP) refit with additional
+  assessment summaries and structured chart indicators.
+- **MAFNet**, a custom missingness-aware temporal fusion network, in
+  static-only (MAFNet-S), temporal plus static (MAFNet-T+S) and full variants.
+- **Tabular model suite:** logistic regression, random forest, ExtraTrees,
+  XGBoost and LightGBM. CatBoost and EBM are optional backends.
+- **Medication challenger:** the trajectory hybrid refit with a count of
+  distinct verified medication orders and nine medication-group indicators.
+  Orders must be entered at or after ICU admission and verified by hour six. An
+  order records prescribing intent, not administration.
 
 ## Evaluation
 
-All models share one patient-grouped, stratified 60/20/20 split. Preprocessing
-is fit on training rows only; early stopping, calibration, thresholds and model
-selection use validation rows only; and the test split is scored once, after
-selection is frozen. See [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
+All models share one patient-grouped, stratified split: 9,990 training, 3,330
+validation and 3,331 test patients. Preprocessing is fit on training rows only.
+Early stopping, calibration, thresholds and model selection use validation rows
+only, and selection is frozen before the test split is scored. Confidence
+intervals use 1,000 paired patient bootstrap resamples. See
+[`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
 
-Metrics: average precision (primary), AUC-ROC, Brier score, paired bootstrap
+Metrics: average precision (AP, primary), AUROC, Brier score, paired bootstrap
 differences, and threshold metrics (precision, recall, F1, specificity, NPV).
 
 ## Performance
 
-Test split of 3,331 stays (18.19% prevalence), mean across seeds 1, 2 and 3:
+Test split, 3,331 patients, 606 deaths:
 
-| Model | AP | AUROC | Brier |
-|---|---:|---:|---:|
-| MAFNet-T+S | 0.4857 | 0.7852 | 0.1218 |
-| LightGBM | 0.4829 | 0.7875 | 0.1346 |
-| MAFNet-Full | 0.4816 | 0.7846 | 0.1227 |
-| MAFNet-S | 0.2733 | 0.6480 | 0.1429 |
+| Model | AP | AUROC |
+|---|---:|---:|
+| Trajectory hybrid | 0.6501 | 0.8631 |
+| Bedside ensemble | 0.6444 | 0.8615 |
+| LightGBM on the original measurement channels | 0.4981 | 0.8021 |
+| MAFNet-T+S (validation-selected checkpoint) | 0.4738 | 0.7803 |
 
-These results are exploratory: every patient in the cohort has already been
-seen in a test partition during development, and no independent holdout exists.
-Full results are in [`docs/results_summary.md`](docs/results_summary.md).
+The bedside ensemble's AP advantage over the LightGBM baseline is +0.146 (95%
+CI 0.120 to 0.175). The trajectory hybrid's gain over the bedside ensemble is
+not significant (+0.0057 AP, 95% CI −0.0031 to 0.0154). Details:
+[`docs/bedside_benchmark.md`](docs/bedside_benchmark.md).
+
+On the same 3,330 validation patients, the medication challenger scored 0.6640
+AP and 0.8636 AUROC against 0.6572 and 0.8617 for the trajectory hybrid. The
+paired AP difference was +0.0068 (95% CI 0.0020 to 0.0118); the AUROC interval
+spans zero. The validation set also supplied neural early stopping, so the
+challenger still needs evaluation on new patients. Details:
+[`docs/cohort_admission_reason.md`](docs/cohort_admission_reason.md).
+
+The corrected MAFNet benchmark (mean across seeds 1, 2 and 3) is in
+[`docs/results_summary.md`](docs/results_summary.md).
 
 ## Limitations
 
-- Single-source retrospective data limits generalizability.
-- No independent holdout; results are exploratory.
-- A runnable demo uses synthetic data only; the real results need restricted
-  MIMIC-IV access.
-- Class imbalance makes threshold selection clinically sensitive.
+- **No independent holdout.** Every patient in this extract was already seen in
+  a test partition during earlier development, so all results are exploratory.
+- Single-source retrospective data; ordering practices, charting and outcome
+  prevalence differ between sites.
+- The experiments measure ranking performance. They establish neither
+  calibrated absolute risks for a new population nor a threshold for clinical
+  action.
 - Subgroup performance has not been evaluated for the current models.
-- The models do not replace clinical judgment.
+- The runnable demo uses synthetic data only; the real results need restricted
+  MIMIC-IV access. Raw records, patient-level predictions and model artifacts
+  stay local.
 
-## Ethical And Safety Notes
+## Ethical and Safety Notes
 
 Mortality prediction can influence care allocation if misused. False negatives
 may miss high-risk patients; false positives may cause unnecessary escalation or

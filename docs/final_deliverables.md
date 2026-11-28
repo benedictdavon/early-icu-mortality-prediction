@@ -7,13 +7,14 @@ command:
 ```bash
 python -m pipeline run --profile full --run-dir results/<run>
 ```
+The table maps the original course assignment to its implementation and reports. Later experiments use the [corrected six-hour cohort](cohort_admission_reason.md).
 
 ## Assignment Mapping
 
 | Assignment item | Repository evidence |
 |---|---|
 | TODO 1: cohort selection and flow chart | `src/cohort_selection.py`, `report/REPORT.md` |
-| TODO 2: feature extraction and descriptive analysis | `src/feature_extraction.py`, `docs/feature_dictionary.csv` |
+| TODO 2: feature extraction and descriptive analysis | `src/extract_features.py`, `docs/feature_dictionary.csv` |
 | TODO 3: preprocessing strategies | `src/preprocessing/`, `docs/leakage_checklist.md`, `docs/evaluation_protocol.md` |
 | TODO 4: model development and evaluation | `src/experiments/run_model_suite.py`, `src/experiments/run_corrected_benchmark.py`, `src/models/mafnet/` |
 | Final sharing of code, results, descriptions, and conclusion | `report/REPORT.md`, `docs/results_summary.md`, `results/<run>/final_summary.md` |

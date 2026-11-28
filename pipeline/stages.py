@@ -2,7 +2,7 @@
 
 Entry points used (CLI unless noted):
   cohort               src/cohort_selection.py (no arguments; reads ICU_DATA_DIR, writes <data_dir>/processed)
-  features             src/feature_extraction.py --disable/--enable-expanded-features (same location)
+  features             src/extract_features.py --disable/--enable-expanded-features (same location)
   events               tools/build_first6h_events.py
   storetime_report     tools/report_storetime_availability.py
   split_manifest       tools/make_split_manifest.py
@@ -74,8 +74,8 @@ class FeaturesStage(Stage):
         return {"feature_config_sha256": artifacts.file_sha(ROOT / "configs" / "features_expanded.yaml")}
 
     def execute(self, ctx: Context) -> str:
-        ctx.run("feature_extraction_baseline", ctx.cmd("src/feature_extraction.py", "--disable-expanded-features"))
-        ctx.run("feature_extraction_expanded", ctx.cmd("src/feature_extraction.py", "--enable-expanded-features"))
+        ctx.run("feature_extraction_baseline", ctx.cmd("src/extract_features.py", "--disable-expanded-features"))
+        ctx.run("feature_extraction_expanded", ctx.cmd("src/extract_features.py", "--enable-expanded-features"))
         return "built"
 
     def validate(self, ctx: Context) -> list[str]:

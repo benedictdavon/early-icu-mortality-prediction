@@ -1,4 +1,4 @@
-"""Generate final portfolio reports from completed aggregate experiment outputs."""
+"""Generate model, calibration and ensemble reports from a completed course run."""
 
 from __future__ import annotations
 
@@ -654,29 +654,11 @@ def write_final_model_report(run_dir: Path) -> Path:
         f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
         f"Run directory: `{run_dir}`",
         "",
-        "## Final Positioning",
+        "## Test results",
         "",
-        (
-            "LightGBM is the primary final model for portfolio reporting because it "
-            "has the strongest tabular PR-AUC/AUC combination and a good Brier score "
-            "in the completed run."
-        ),
-        (
-            "XGBoost is a practical near-tie on discrimination and has slightly "
-            "higher F1/recall at the validation-selected balanced threshold. Avoid "
-            "claiming LightGBM is definitively superior unless a future paired "
-            "bootstrap comparison on aligned predictions supports that claim."
-        ),
-        (
-            "EBM is the calibrated/interpretable comparison model because it had the "
-            "best tabular Brier score while retaining competitive discrimination."
-        ),
-        (
-            "MAFNet-T+S is the best neural temporal variant. Full MAFNet underperformed "
-            "the best boosted tabular models in this run."
-        ),
-        "",
-        "## Key Test Results",
+        "AUROC and positive-class average precision use continuous risk scores. "
+        "Precision, recall and F1 depend on the operating threshold. "
+        "Paired uncertainty estimates require predictions for the same patients.",
         "",
         _markdown_table(
             pd.DataFrame(key_rows),
@@ -694,8 +676,8 @@ def write_final_model_report(run_dir: Path) -> Path:
         "## Safety And Scope",
         "",
         (
-            "This is retrospective academic/portfolio research, not a clinical "
-            "deployment. The test set is used only for final reporting after model, "
+            "This report describes a retrospective course experiment. "
+            "The protocol reserves the test set for reporting after model, "
             "threshold, and calibration decisions are made on training/validation data."
         ),
         (
@@ -720,7 +702,7 @@ def generate_reports(run_dir: Path, *, n_bootstraps: int, seed: int) -> list[Pat
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate final polish reports")
+    parser = argparse.ArgumentParser(description="Generate model, calibration and ensemble reports")
     parser.add_argument("--run-dir", default=str(DEFAULT_RUN_DIR))
     parser.add_argument("--n-bootstraps", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)

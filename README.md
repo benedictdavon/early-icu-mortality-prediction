@@ -1,378 +1,211 @@
 # ICU Mortality Prediction
 
-Retrospective machine learning study for early in-hospital mortality prediction
-using ICU measurements from the first 6 hours of admission.
+Predicting in-hospital death from the first six hours of an ICU stay, using MIMIC-IV.
 
-This project was built for the NYCU AI in EHR / AI Capstone 2025 course and is
-based on a course-provided subset derived from MIMIC-IV.
+This project began as a group assignment for the NYCU Artificial Intelligence
+Capstone 2025 course, which supplied the research question and a MIMIC-IV-derived
+extract. The implementation and analysis in this repository are my own. After the
+course I audited the pipeline for leakage, rebuilt the cohort and kept improving
+the models.
 
-## Important Disclaimer
+> **Research use only.** This retrospective model has not been validated for triage,
+> treatment or alarms. MIMIC-IV requires credentialed access, and no patient-level
+> data is in this repository. See the [model card](MODEL_CARD.md) for intended use
+> and limitations.
 
-This repository is for academic research and portfolio review only. It is not a
-clinical decision-support system and should not be used for triage, treatment,
-alarm generation, or care decisions. MIMIC-IV data is credentialed health data
-and is not redistributed here.
+## Highlights
 
-## Project Summary
+- **Leakage audit with a measured cost.** The original cohort let some outcomes
+  leak into the six-hour window (for example, deaths before hour six). Fixing
+  eligibility, labels and record-availability rules lowered test AP from 0.63 to
+  0.48, and every later result is built on the corrected cohort.
+- **Corrected cohort.** 16,651 first ICU stays (3,027 in-hospital deaths), each
+  patient in one frozen, hash-verified split. Features use only records available
+  by hour six, preprocessing is fit on training rows only, and model selection is
+  frozen on validation before the test split is scored.
+- **Custom temporal model.** MAFNet is a missingness-aware temporal network with
+  GRU-D-style decay, attention and gated fusion of static and aggregate features.
+- **Bedside signals.** Structured neurologic exams, RASS, respiratory support and
+  extra labs raised test AP from 0.50 to 0.64 (paired 95% CI for the gain 0.12 to
+  0.17).
+- **Statistics, not single numbers.** The corrected benchmark and the bedside
+  model families average three training seeds, and model comparisons report
+  1,000-sample paired patient bootstrap intervals.
+- **Reproducible.** One command runs the full pipeline. A synthetic demo runs the
+  same pipeline on a CPU in Docker and in CI, and a checkpoint-only replay
+  reproduces the archived ensemble's AP and AUROC exactly.
 
-- Task: binary classification of in-hospital mortality.
-- Observation window: first 6 hours after ICU admission.
-- Main focus: clinical feature engineering, missing-data handling, class
-  imbalance, model comparison, calibration, and threshold tradeoffs.
-- All models share one frozen, patient-grouped, stratified split manifest.
-  Imputation, scaling, encoding and feature selection are fit on training rows
-  only; checkpoints, calibrators, thresholds and model selection use validation
-  rows only.
+## Results
 
-## Repository Layout
+All rows below use the corrected cohort and the same 3,331 test patients (606
+deaths), except where marked.
 
-```text
-.
-|-- pipeline/                      # Orchestrator: python -m pipeline run --profile {demo,full}
-|-- configs/
-|   |-- pipeline/                  # demo.yaml and full.yaml run profiles
-|   |-- mafnet.yaml                # MAFNet architecture and training config
-|   `-- features_expanded.yaml     # Expanded first-6-hour feature plan
-|-- src/
-|   |-- cohort_selection.py        # Build the ICU cohort at the 6-hour prediction time
-|   |-- feature_extraction.py      # Extract demographics, vitals, labs, labels
-|   |-- data_preprocessing.py      # Legacy all-rows preprocessing; not used by the pipeline
-|   |-- main.py                    # Train/evaluate single model families
-|   |-- data/                      # Schema, split manifest, temporal dataset, branch features
-|   |-- evaluation/                # Metrics, bootstrap, selection, benchmark report
-|   |-- experiments/               # Model suite, corrected benchmark, final summary
-|   |-- feature_extraction/        # Modular feature extraction helpers
-|   |-- features/                  # Six-hour event windows and temporal tensors
-|   |-- preprocessing/             # Train-only preprocessing helpers
-|   |-- training/                  # MAFNet training and neural callbacks
-|   `-- models/
-|       |-- base/                  # Shared base model and persistence helpers
-|       |-- mafnet/                # Missingness-aware temporal fusion network
-|       |-- logistic_regression/   # Logistic regression model and interpretation
-|       |-- random_forest/         # Random forest and bagging variants
-|       `-- xgboost/               # XGBoost model, tuning, and ensemble helpers
-|-- tools/
-|   |-- build_first6h_events.py    # Long-form first-6-hour events for MAFNet
-|   |-- make_split_manifest.py     # Shared patient-grouped split manifest
-|   |-- validate_corrected_inputs.py # Hard-stop input checks before training
-|   |-- run_xgboost_ablation.py    # Baseline vs expanded feature ablation
-|   `-- make_synthetic_mimic.py    # Seeded synthetic data for the demo
-|-- docs/
-|   |-- results_summary.md         # Aggregate results of the latest full run
-|   |-- demo.md                    # Synthetic demo, Docker and CI
-|   |-- data_contract.md           # Expected restricted-data layout and columns
-|   |-- evaluation_protocol.md     # Split, selection, threshold, and metric protocol
-|   |-- experiment_result_schema.md # Aggregate result fields
-|   |-- leakage_checklist.md       # Leakage controls for EHR modeling
-|   `-- final_deliverables.md      # Final assignment deliverable mapping
-|-- report/
-|   `-- REPORT.md                  # Course report and detailed methodology
-|-- tests/                         # pytest suite (synthetic data only)
-|-- figures/                       # Selected non-patient aggregate figures
-|-- Dockerfile                     # CPU image that runs the synthetic demo
-|-- MODEL_CARD.md                  # Intended use, limits, and safety notes
-|-- requirements.txt
-|-- requirements-demo.txt          # Pinned CPU versions for the demo and CI
-|-- environment.yml
-`-- README.md
-```
+| Model | Test AP | Test AUROC |
+|---|---:|---:|
+| Trajectory hybrid (bedside ensemble + assessment-summary models) | **0.6501** | **0.8631** |
+| Bedside ensemble (LightGBM, XGBoost, residual MLP, MAFNet) | 0.6444 | 0.8615 |
+| LightGBM on the original measurement channels | 0.4981 | 0.8021 |
+| MAFNet-T+S, mean of seeds 1–3 | 0.4857 | 0.7852 |
+| LightGBM, corrected benchmark, mean of seeds 1–3 | 0.4829 | 0.7875 |
+| *Original course run, LightGBM (16,922-stay cohort before the leakage fixes)* | *0.6289* | *0.8475* |
 
-## Data Access
+- The bedside ensemble beats the LightGBM baseline by **+0.146 AP** (95% CI 0.120
+  to 0.175) and **+0.059 AUROC** (0.048 to 0.072).
+- The trajectory hybrid's gain over the bedside ensemble (+0.0057 AP, −0.0031 to
+  0.0154) is not significant.
+- In the corrected benchmark, MAFNet-T+S and LightGBM are a practical tie. Adding
+  the six-hour time series to static features raises MAFNet's AP by 0.22 (0.18 to
+  0.26). The aggregate branch adds nothing measurable.
+- Adding verified medication orders raised **validation** AP from 0.6572 to 0.6640
+  (paired 95% CI for the gain 0.0020 to 0.0118). That model has not been scored on
+  test patients.
 
-The code expects local MIMIC-IV-derived files. See
-[`docs/data_contract.md`](docs/data_contract.md) for the expected directory
-layout and processed CSV contract.
+**Evidence status: exploratory.** Every patient in this extract appeared in a test
+partition during earlier development, so no fully independent holdout exists. A
+fresh patient cohort is needed to confirm these numbers.
 
-By default, the pipeline reads from `data/`. To use another location:
+## Approach
 
-```powershell
-$env:ICU_DATA_DIR = "C:\path\to\icu-data"
-```
+1. **Cohort.** First ICU stay per patient. Patients must be alive and still in the
+   ICU at hour six. The label is death during the index hospital admission.
+2. **Features.** Vital-sign and lab summaries, hourly trajectories, measurement
+   counts and timing, missingness indicators, GCS and RASS, structured exam
+   findings, admission context and medication order groups. Lab results count
+   only once stored, and temperatures are normalized to Celsius.
+3. **Models.** LightGBM, XGBoost, a residual MLP and MAFNet, blended with fixed
+   probability weights chosen on validation.
+4. **Evaluation.** Average precision (primary) and AUROC on identical patients,
+   paired bootstrap intervals, calibration, and thresholds chosen on validation.
 
-Do not commit raw MIMIC files, processed patient-level CSVs, model artifacts, or
-row-level predictions.
+## Documentation
+
+| Topic | Guide |
+|---|---|
+| Bedside features, model comparisons and ablations | [bedside_benchmark.md](docs/bedside_benchmark.md) |
+| Medication orders, cohort audit and reproduction | [cohort_admission_reason.md](docs/cohort_admission_reason.md) |
+| Corrected benchmark and tabular model suite | [results_summary.md](docs/results_summary.md) |
+| Full methods and results report | [REPORT.md](report/REPORT.md) |
+| MAFNet architecture | [icu6h_mafnet_architecture.md](docs/icu6h_mafnet_architecture.md) |
+| Evaluation protocol and leakage controls | [evaluation_protocol.md](docs/evaluation_protocol.md), [leakage_checklist.md](docs/leakage_checklist.md) |
+| Data layout | [data_contract.md](docs/data_contract.md) |
+| Synthetic demo, Docker and CI | [demo.md](docs/demo.md) |
+| Original course pipeline and results | [course_pipeline.md](docs/course_pipeline.md) |
+| Contributor and data-safety rules | [AGENTS.md](AGENTS.md) |
 
 ## Setup
 
-Python 3.10 or newer with a CUDA build of PyTorch for the full run:
+Python 3.11 or newer.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install torch --index-url https://download.pytorch.org/whl/cu118  # match your CUDA version
-pip install -r requirements.txt
+
+# CPU only: install the CPU build of torch first so pip does not pull CUDA wheels.
+python -m pip install --index-url https://download.pytorch.org/whl/cpu \
+  --extra-index-url https://pypi.org/simple torch==2.15.0+cpu
+python -m pip install -r requirements-demo.txt
+python -m pytest -q
 ```
 
-The latest full run used Python 3.10, PyTorch 2.7.1 (CUDA 11.8), scikit-learn
-1.7.2, LightGBM 4.7.0 and XGBoost 3.2.0. CatBoost (`catboost`) and EBM
-(`interpret`) are optional model-suite backends and are not in
-`requirements.txt`. For a CPU-only machine, follow
-[`requirements-demo.txt`](requirements-demo.txt).
+- `requirements-demo.txt` pins the exact versions used by the tests, the demo and
+  CI.
+- For the full GPU run, install a CUDA build of torch, then use the version
+  ranges in `requirements.txt`.
+- CatBoost and EBM are optional model-suite backends
+  (`pip install -r requirements-optional.txt`). The suite records them as skipped
+  when they are missing.
 
-## Pipeline
-
-One command runs the whole benchmark:
-
-```bash
-python -m pipeline run --profile full --run-dir results/<run> \
-  --set data_dir=/path/to/icu-data
-```
-
-The `full` profile ([`configs/pipeline/full.yaml`](configs/pipeline/full.yaml))
-requires CUDA, runs the pytest suite once as a preflight, and then runs 11
-stages in order, each as a fresh subprocess:
-
-| Stage | Entry point | Output |
-| --- | --- | --- |
-| `cohort` | `src/cohort_selection.py` | First ICU stays alive and in the ICU at the 6-hour prediction time |
-| `features` | `src/feature_extraction.py` | Baseline and expanded first-6-hour feature CSVs (IDs kept) |
-| `events` | `tools/build_first6h_events.py` | Long-form first-6-hour events for MAFNet |
-| `storetime_report` | `tools/report_storetime_availability.py` | Result-availability report |
-| `split_manifest` | `tools/make_split_manifest.py` | One patient-grouped, stratified 60/20/20 split shared by every model |
-| `validate_inputs` | `tools/validate_corrected_inputs.py` | Hard stop if cohort, features, events and manifest disagree |
-| `train_suite` | `src/experiments/run_model_suite.py` | Tabular model suite |
-| `train_xgboost` | `tools/run_xgboost_ablation.py` | Baseline vs expanded feature ablation |
-| `train_benchmark` | `src/experiments/run_corrected_benchmark.py` | MAFNet-S, MAFNet-T+S, MAFNet-Full and LightGBM over seeds 1, 2, 3 |
-| `evaluate` | `pipeline` | Combined result table and manifest hash checks |
-| `report` | `src/experiments/generate_final_summary.py` | `final_summary.md` and the run manifest |
-
-Each stage records the sha256 of its inputs and outputs under
-`results/<run>/stage_records/`. A rerun skips stages whose records still match and
-reruns a stage, and every stage after it, when an input or parameter changes.
-Useful options:
-
-```bash
-python -m pipeline run --profile full --run-dir results/<run> --dry-run        # show each stage's decision
-python -m pipeline run --profile full --run-dir results/<run> --from-stage train_suite
-python -m pipeline run --profile full --run-dir results/<run> --only train     # the three train stages
-python -m pipeline run --profile full --run-dir results/<run> --set seeds=[1,2,3,4,5] --set min_seeds=5
-```
-
-`scripts/run_overnight_training.sh` and `scripts/run_overnight_training.ps1` are
-thin wrappers that turn environment variables (`RUN_NAME`, `REQUIRE_GPU`,
-`FEATURE_SELECTION`, `MAX_FEATURES`, `RUN_MAFNET` and others) into `--set`
-overrides for the same orchestrator.
-
-### Corrected benchmark
-
-`train_benchmark` fits MAFNet static-only (MAFNet-S), temporal plus static
-(MAFNet-T+S) and the full three-branch model (MAFNet-Full), plus a LightGBM
-comparator, once per seed. It runs in two phases:
-
-1. Train every model and score validation rows only. Rank by validation average
-   precision, then validation AUROC, and freeze the ranking in `selection.json`.
-2. Check the sha256 of `selection.json`, then score the test split once and
-   write paired bootstrap comparisons (AP, AUROC, Brier; 1,000 resamples).
-
-The report, `results/<run>/corrected_benchmark/benchmark_report.md`, carries
-an evidence-status label. It is `exploratory` because every patient in the
-cohort has already been seen in a test partition during development.
-
-### Tabular model suite
-
-`train_suite` runs Logistic Regression, Random Forest, ExtraTrees, XGBoost,
-LightGBM, CatBoost and EBM through a common interface. Missing optional backends
-are recorded as skipped. Feature selection (`none`, `xgboost` or `logistic`) is
-fit on training rows only; the full profile uses XGBoost selection with at most
-150 features. Thresholds for the `high_sensitivity`, `balanced_f1` and
-`high_precision` policies are chosen on validation probabilities and applied
-unchanged to the test split. Outputs are aggregate tables only.
-
-### Running a stage by hand
-
-Every stage is an ordinary script, so it can also be run directly, for example:
-
-```bash
-python tools/make_split_manifest.py \
-  --features-path data/processed/extracted_features_expanded.csv \
-  --output-path data/processed/split_manifest.csv \
-  --cohort-version <cohort-label> --seed 42
-python tools/validate_corrected_inputs.py \
-  --cohort data/processed/final_cohort.csv \
-  --features data/processed/extracted_features.csv \
-  --features data/processed/extracted_features_expanded.csv \
-  --events data/processed/first6h_events.csv \
-  --manifest data/processed/split_manifest.csv \
-  --run-dir results/<run> \
-  --report results/<run>/corrected_input_validation.json
-python src/experiments/run_corrected_benchmark.py \
-  --events-path data/processed/first6h_events.csv \
-  --cohort-path data/processed/final_cohort.csv \
-  --features-path data/processed/extracted_features_expanded.csv \
-  --split-manifest data/processed/split_manifest.csv \
-  --config configs/mafnet.yaml \
-  --output-dir results/<run>/corrected_benchmark \
-  --device cuda --seeds 1,2,3 --min-seeds 3 --n-boot 1000
-```
-
-`validate_corrected_inputs.py` reads headers and stay identifiers only. It exits
-non-zero and lists every failed check when a cohort still has `duration_hours`, a
-features CSV lacks `prior_metastatic_cancer` or still has
-`has_metastatic_cancer`, the events lack `storetime`, the manifest hash does not
-verify, or the stay sets disagree. A later resume that finds a different
-manifest hash stops.
-
-`src/data_preprocessing.py` is a legacy script that fits preprocessing on all
-rows before any split. The pipeline does not call it, and its
-`preprocessed_*` CSVs are not valid benchmark input.
+The tests use synthetic fixtures only.
 
 ## Synthetic demo
 
-A seeded synthetic MIMIC-shaped tree runs the whole pipeline on a CPU, with no patient data. Its
-numbers are fabricated and mean nothing. See [docs/demo.md](docs/demo.md) for the commands, the
-outputs and what the demo does and does not show.
+A seeded, synthetic MIMIC-shaped dataset runs the whole pipeline on a CPU, with no
+patient data. Its numbers are fabricated and mean nothing. They only show that
+the pipeline runs end to end.
 
 ```bash
 python tools/make_synthetic_mimic.py --out data/demo
 python -m pipeline run --profile demo --run-dir results/demo_run
 ```
 
-The corrected benchmark report is written to `results/demo_run/corrected_benchmark/benchmark_report.md`.
-For Docker: `docker build -t icu-demo . && docker run --rm -v "$PWD/results:/app/results" icu-demo`.
+With Docker: `docker build -t icu-demo . && docker run --rm -v "$PWD/results:/app/results" icu-demo`.
+GitHub Actions runs the test suite and this demo on every push. See
+[docs/demo.md](docs/demo.md).
 
-## Evaluation Protocol
+## Reproduce the corrected benchmark
 
-Every model reads the same split manifest: a stratified 60/20/20
-train/validation/test split grouped by `subject_id`, keyed by `stay_id`, and
-verified by sha256 at every stage. Preprocessing is fit on training rows only.
-Early stopping, calibration, thresholds and model selection use validation rows
-only, and the test split is scored once, after selection is frozen.
+The clinical runs need an authorized MIMIC-IV extract laid out as described in the
+[data contract](docs/data_contract.md).
 
-Metrics:
+**Corrected benchmark.** One command runs cohort selection, feature extraction,
+the split manifest, input validation, the tabular model suite, the XGBoost feature
+ablation, and MAFNet and LightGBM over seeds 1–3:
 
-- average precision (primary)
-- AUC-ROC
-- Brier score
-- paired bootstrap differences between models (AP, AUROC, Brier)
-- calibration summaries
-- precision
-- recall
-- F1 score
-- specificity / NPV for threshold analysis
+```bash
+python -m pipeline run --profile full --run-dir results/<run> --set data_dir=/path/to/icu-data
+```
 
-Threshold policies are selected on validation probabilities only and then
-applied unchanged to test probabilities:
+Each stage records the SHA-256 of its inputs and outputs, so a rerun skips
+finished stages. Use `--dry-run` to preview the stages, and `--from-stage` or
+`--only` to rerun part of the pipeline. The stages and their entry points are
+listed at the top of [`pipeline/stages.py`](pipeline/stages.py).
 
-- high sensitivity
-- balanced F1
-- high precision
+**Bedside, trajectory and medication experiments.** These scripts read the
+corrected benchmark outputs. Point all three variables at this checkout and your
+data directory:
 
-See [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md) and
-[`docs/leakage_checklist.md`](docs/leakage_checklist.md). The aggregate result
-format is documented in
-[`docs/experiment_result_schema.md`](docs/experiment_result_schema.md).
-Feature provenance is tracked in
-[`docs/feature_dictionary.csv`](docs/feature_dictionary.csv).
-The expanded first-6-hour feature plan is documented in
-[`configs/features_expanded.yaml`](configs/features_expanded.yaml).
+```powershell
+$env:ICU_DATA_DIR = "C:/path/to/course-extract"
+$env:ICU_CORRECTED_ROOT = (Get-Location).Path
+$env:ICU_TRAJECTORY_ROOT = (Get-Location).Path
+```
 
-## Reported Results
+1. Run the [bedside and trajectory benchmarks](docs/bedside_benchmark.md#reproduce-the-run).
+2. Follow the [cohort and medication commands](docs/cohort_admission_reason.md#reproduce-the-experiments) to verify the archived predictions, run the training folds and compare the hybrid models.
+3. Before scoring any new challenger on an additional patient extract, follow the [reservation and evaluation procedure](docs/cohort_admission_reason.md#run-with-additional-authorized-data).
 
-> **Evidence status: exploratory.** Every patient in this cohort has already been seen in a test partition whose scores were inspected during development. No independent holdout exists, so these results do not confirm a prior finding.
+Raw tables, patient-level features, split manifests, predictions and fitted models
+stay local. This repository holds only code, synthetic test fixtures and
+aggregate results.
 
-Corrected benchmark run `results/corrected_001` (`2026-11-26`), produced with
-`python -m pipeline run --profile full`: 16,651 first ICU stays alive and in
-the ICU at the 6-hour prediction time, 18.18% mortality, and one frozen
-train / validation / test split (9,990 / 3,330 / 3,331). Models were selected
-on validation data only, before any test scoring.
+## Repository layout
 
-Test results, mean [min, max] across seeds 1, 2 and 3; average precision (AP)
-is the primary metric:
+```text
+pipeline/          one-command orchestrator: python -m pipeline run --profile {demo,full}
+src/
+  cohort_selection.py   cohort at the six-hour prediction time
+  extract_features.py   baseline and expanded feature extraction
+  main.py               single-model training entry point
+  data/            split manifest, schemas, temporal dataset, branch features
+  evaluation/      metrics, bootstrap, selection, calibration, benchmark report
+  experiments/     model suite, corrected benchmark, bedside, trajectory and medication runners
+  feature_extraction/, features/   feature builders and six-hour event windows
+  models/          MAFNet, tabular models, residual MLP, XGBoost, random forest, logistic regression
+  preprocessing/   train-only preprocessing
+  training/        MAFNet training and callbacks
+configs/           pipeline profiles, feature and model configs
+tools/             split manifest, input validation, events, synthetic data, git hooks
+docs/              experiment reports and protocols
+report/            full methods and results report
+tests/             pytest suite on synthetic data
+```
 
-| Model | AP | AUROC | Brier |
-|---|---|---|---|
-| MAFNet-T+S | 0.4857 [0.4738, 0.4951] | 0.7852 [0.7803, 0.7878] | 0.1218 [0.1209, 0.1233] |
-| LightGBM | 0.4829 [0.4813, 0.4845] | 0.7875 [0.7869, 0.7886] | 0.1346 [0.1344, 0.1347] |
-| MAFNet-Full | 0.4816 [0.4774, 0.4847] | 0.7846 [0.7817, 0.7889] | 0.1227 [0.1222, 0.1229] |
-| MAFNet-S | 0.2733 [0.2732, 0.2735] | 0.6480 [0.6479, 0.6481] | 0.1429 [0.1428, 0.1430] |
+`src/data_preprocessing.py` is a legacy script that fits preprocessing on all rows
+before splitting. The pipeline does not use it.
 
-Adding first-6-hour time series to static features raises AP by 0.22 (paired
-bootstrap 95% interval 0.18 to 0.26). The MAFNet aggregate branch adds nothing
-measurable, and MAFNet-T+S and LightGBM are a practical tie. The tabular model
-suite (XGBoost, random forest, ExtraTrees, LightGBM, logistic regression) falls
-in the same AUROC 0.77 to 0.80 band. See
-[`docs/results_summary.md`](docs/results_summary.md) for the suite, the feature
-ablation and the paired comparisons.
+## Acknowledgment
 
-## Methods
+Course: Artificial Intelligence Capstone (人工智慧總整與實作) 2025, National Yang
+Ming Chiao Tung University. Instructor: 王才沛.
 
-Feature groups include:
-
-- demographics
-- early vital-sign statistics and trends
-- hourly first-6-hour vital/lab bins
-- first-vs-last trajectory summaries
-- lab summaries
-- measurement-process features such as early count and timing
-- missingness indicators
-- prior diagnosis summaries
-- clinically derived features such as shock index, SIRS criteria count, organ
-  dysfunction proxies, and focused clinical interactions
-
-Every feature uses data available by the 6-hour prediction time: labs count
-only once their result is stored, temperatures are converted to Celsius, and
-prior diagnoses come from earlier admissions only. Labels come from the index
-admission's in-hospital death flag. The pipeline builds a baseline and an
-expanded feature set; in the latest run they performed the same for XGBoost.
-
-Model families in the benchmark:
-
-- logistic regression
-- random forest
-- ExtraTrees
-- XGBoost
-- LightGBM
-- CatBoost and EBM (optional backends)
-- ICU6H-MAFNet, a custom missingness-aware temporal fusion network, in
-  static-only, temporal+static and full variants
-
-## Custom MAFNet Architecture
-
-MAFNet consumes 15-minute first-6-hour tensors with values, observation masks,
-time-since-last-measurement deltas, and measurement counts. The temporal branch
-uses GRU-D-style value and hidden-state decay followed by optional transformer
-refinement and temporal attention. Static and aggregate first-window feature
-branches are encoded with MLPs, then fused with patient-specific gates before a
-binary mortality classifier.
-
-The training runner supports temporal self-supervised pretraining through
-masked value reconstruction and next-bin measurement forecasting, followed by
-supervised fine-tuning with weighted BCE and small auxiliary losses. Calibration
-is fit on validation logits only, using Platt scaling by default with optional
-isotonic calibration for ablation.
-
-The benchmark compares three variants over seeds 1, 2 and 3: static-only
-(MAFNet-S), temporal plus static (MAFNet-T+S), and temporal plus static plus
-aggregate (MAFNet-Full). The aggregate branch excludes raw timestamp columns;
-see [`docs/mafnet_branch_features.md`](docs/mafnet_branch_features.md). In the
-latest run the temporal branch raised AP by 0.22 over static-only, and the
-aggregate branch added nothing measurable. `src/experiments/run_mafnet_ablations.py`
-can still run single-seed component ablations (no decay, no transformer, no
-auxiliary losses, no gated fusion, no pretraining) outside the pipeline.
-
-## Subgroup Analysis
-
-Subgroup reporting utilities in `src/evaluation/subgroups.py` (not run by the
-pipeline) compute aggregate metrics across age group, sex,
-major diagnosis group, lactate measured status, missingness level, measurement
-intensity quartile, ICU unit type when available, and ventilation status when
-available. Reports include subgroup size, mortality rate, AUC-ROC, average
-precision, Brier score, calibration slope/intercept, and threshold metrics.
-Small subgroups are flagged for cautious interpretation.
-
-## Course And Acknowledgment
-
-Course: Artificial Intelligence Capstone (人工智慧總整與實作) 2025, National Yang Ming Chiao Tung University.
-Instructor: 王才沛
-
-This repository reflects my personal implementation and exploration of a course
-final project originally conducted as a group assignment.
+The [report](report/REPORT.md#team-acknowledgment) credits my teammates on the
+original group assignment.
 
 ## References
 
 - MIMIC-IV: https://mimic.mit.edu/
 - PhysioNet credentialed health data license: https://physionet.org/
-- Full reference list: [`report/REPORT.md`](report/REPORT.md)
+- [Methods bibliography](docs/references.md)
 
 ## License
 

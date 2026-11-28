@@ -32,7 +32,7 @@ ASSIGNMENT_TRACEABILITY = [
     (
         "TODO 2",
         "Feature extraction and descriptive analysis",
-        "src/feature_extraction.py; docs/feature_dictionary.csv",
+        "src/extract_features.py; docs/feature_dictionary.csv",
     ),
     (
         "TODO 3",

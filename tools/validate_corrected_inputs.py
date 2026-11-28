@@ -144,7 +144,7 @@ def _check_cohort(path: Path) -> tuple[dict, np.ndarray | None]:
 def _check_features(path: Path) -> tuple[dict, np.ndarray | None]:
     name = f"features:{path.name}"
     if not path.exists():
-        return _check(name, False, f"features CSV not found: {path}. Run src/feature_extraction.py."), None
+        return _check(name, False, f"features CSV not found: {path}. Run src/extract_features.py."), None
     header = _header(path)
     problems = []
     missing = _missing(header, FEATURE_REQUIRED_COLUMNS)
@@ -153,7 +153,7 @@ def _check_features(path: Path) -> tuple[dict, np.ndarray | None]:
     retired = [col for col in FEATURE_FORBIDDEN_COLUMNS if col in header]
     if retired:
         problems.append(
-            f"still has retired column(s) {retired}; regenerate with src/feature_extraction.py"
+            f"still has retired column(s) {retired}; regenerate with src/extract_features.py"
         )
     if not subject_id_columns(header):
         problems.append(

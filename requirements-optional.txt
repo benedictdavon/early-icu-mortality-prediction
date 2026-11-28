@@ -1,0 +1,4 @@
+# Optional model-suite backends. src/experiments/run_model_suite.py records a
+# backend as skipped when its package is missing, so neither is required.
+catboost
+interpret

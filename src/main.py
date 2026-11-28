@@ -59,7 +59,7 @@ def get_model_class(model_type):
 
         return ICUMortalityXGBoost
     elif model_type == 'rf_bagging':
-        from models.rf_bagging import ICUMortalityRandomForestBagging
+        from models.random_forest.bagging import ICUMortalityRandomForestBagging
 
         return ICUMortalityRandomForestBagging
     else:

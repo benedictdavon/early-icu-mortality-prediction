@@ -1,4 +1,4 @@
-# ICU Mortality Prediction (AI Capstone 2025)
+# ICU Mortality Prediction: Methods and Results
 
 Predicting in-hospital mortality from ICU data available by 6 hours after ICU admission.
 Final project for the **NYCU AI Capstone 2025** course, based on the **MIMIC-IV** dataset.
@@ -26,7 +26,7 @@ The project is a retrospective academic study, not a clinical decision-support s
 
 ---
 
-## 🏥 Dataset
+## Dataset
 
 - **Source:** [MIMIC-IV](https://mimic.mit.edu/)
 - **Subset:** 30% of the original population, preprocessed by TAs
@@ -36,7 +36,7 @@ The project is a retrospective academic study, not a clinical decision-support s
 
 ---
 
-## ⚙️ Pipeline
+## Pipeline
 
 The whole study runs from one command, `python -m pipeline run --profile full`, which executes 11 stages in order: cohort, features, events, storetime report, split manifest, input validation, tabular model suite, XGBoost feature ablation, corrected benchmark, evaluation, and report. Each stage records the sha256 of its inputs and outputs, so a rerun repeats only the stages whose inputs changed.
 
@@ -54,7 +54,7 @@ The whole study runs from one command, `python -m pipeline run --profile full`, 
    | Excluded: died before 6 h | 148 |
    | **Final cohort** | **16,651** |
 
-2. **Feature Extraction** ✅
+2. **Feature Extraction**
 
    Every feature uses only data available by the prediction time. Events count if `intime <= charttime <= intime + 6h`; for labs and chartevents the `storetime` must also be present and no later than `intime + 6h`, so a result that was not yet available is not used. Temperatures are converted to Celsius before summarizing. Prior diagnoses come from earlier admissions only, never the index or later admissions.
 
@@ -65,7 +65,7 @@ The whole study runs from one command, `python -m pipeline run --profile full`, 
 
    A long-form event table (725,366 first-6-hour events) feeds the MAFNet temporal branch. A Table One of cohort characteristics and per-feature statistics are written locally. Feature provenance is documented in `docs/feature_dictionary.csv`.
 
-3. **Data Preprocessing** ✅
+3. **Data Preprocessing**
 
    All learned preprocessing is fit on **training rows only** and then applied unchanged to validation and test rows (`src/preprocessing/train_only.py`):
 
@@ -78,7 +78,7 @@ The whole study runs from one command, `python -m pipeline run --profile full`, 
 
    For MAFNet, the static and aggregate branch inputs are resolved by `src/data/branch_features.py`: the static branch holds demographics and pre-ICU history, and the aggregate branch admits only numeric six-hour summaries allowed by the provenance registry, never timestamps (see `docs/mafnet_branch_features.md`).
 
-4. **Model Development** ✅
+4. **Model Development**
 
    - **Tabular model suite** (`src/experiments/run_model_suite.py`): Logistic Regression, Random Forest, ExtraTrees, XGBoost and LightGBM on the expanded features, single seed (42). CatBoost and EBM are supported as optional backends; they were skipped in this run because their packages were not installed. XGBoost uses validation rows for early stopping.
    - **XGBoost feature ablation** (`tools/run_xgboost_ablation.py`): the same XGBoost setup on baseline vs expanded features, each with train-only selection of 150 features.
@@ -90,7 +90,7 @@ The whole study runs from one command, `python -m pipeline run --profile full`, 
 
    **ICU6H-MAFNet** is a custom missingness-aware temporal fusion network (`configs/mafnet.yaml`). It reads 15-minute first-6-hour tensors (24 time steps, 43 channels) of values, observation masks, time-since-last-measurement deltas and measurement counts. The temporal branch uses GRU-D-style value and hidden-state decay, a one-layer transformer and temporal attention. Static and aggregate features are encoded with MLPs and fused with patient-specific gates before a two-layer mortality classifier. Training starts with self-supervised pretraining (masked value reconstruction and next-bin measurement forecasting, 20 epochs), then fine-tunes with weighted BCE plus small auxiliary losses (AdamW, up to 150 epochs, early stopping on validation AP). Probabilities are calibrated with Platt scaling fit on validation logits.
 
-5. **Evaluation** ✅
+5. **Evaluation**
 
    - **Validation-only selection.** The benchmark runs in two phases. Phase 1 trains every model and scores validation rows only, ranks runs by validation AP (then validation AUROC), and freezes the ranking with artifact hashes in `selection.json`. Phase 2 verifies those hashes and scores the test split once. Test scores never feed back into selection.
    - **Thresholds.** For the model suite, `high_sensitivity`, `balanced_f1` and `high_precision` thresholds are chosen on validation probabilities and applied unchanged to the test split.
@@ -177,7 +177,7 @@ XGBoost was the validation-selected suite model. The tree models are within abou
 │   └── features_expanded.yaml     # Expanded first-6-hour feature plan
 ├── src/
 │   ├── cohort_selection.py        # Cohort at the 6-hour prediction time
-│   ├── feature_extraction.py      # Baseline and expanded feature extraction
+│   ├── extract_features.py        # Baseline and expanded feature extraction
 │   ├── data/                      # Schema, split manifest, temporal dataset, branch features
 │   ├── evaluation/                # Metrics, bootstrap, selection, benchmark report
 │   ├── experiments/               # Model suite, corrected benchmark, final summary
@@ -196,7 +196,7 @@ XGBoost was the validation-selected suite model. The tree models are within abou
 
 ---
 
-## 🚀 Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
 
@@ -235,7 +235,7 @@ The course-provided MIMIC-IV subset is restricted and is not in the repository. 
 
 ---
 
-## 🚀 Running the Pipeline
+## Running the Pipeline
 
 ### Full Run
 
@@ -272,7 +272,7 @@ Every stage is also an ordinary script that can be run by hand; see the README f
 
 ---
 
-## 👨‍🏫 Team
+## Team
 
 This project was completed as part of the **AI in EHR – AI Capstone 2025** course at **National Yang Ming Chiao Tung University (NYCU)**.
 
@@ -281,16 +281,16 @@ This project was completed as part of the **AI in EHR – AI Capstone 2025** cou
 
 ---
 
-## 👨‍👩‍👧 Team Acknowledgment
+## Team Acknowledgment
 
-This project was originally conducted as a group assignment for the **NYCU AI Capstone 2025** course, in collaboration with:
+My teammates on the original **NYCU AI Capstone 2025** group assignment were:
 
 - [Tymofii Voitekh 提姆西]
 - [Jorge Tyrakowski 狄豪飛]
 
-This GitHub repository reflects **my personal implementation and exploration** of the final project. All code and analysis here were done independently by me.
+I developed the implementation in this repository and conducted the analyses reported here.
 
-## 📚 References
+## References
 
 - Singh, A., Nadkarni, G., Gottesman, O., Ellis, S. B., Bottinger, E. P., & Guttag, J. V. (2015). Incorporating temporal EHR data in predictive models for risk stratification of renal function deterioration. _Journal of Biomedical Informatics, 53_, 220–228. https://doi.org/10.1016/j.jbi.2014.11.005
 
