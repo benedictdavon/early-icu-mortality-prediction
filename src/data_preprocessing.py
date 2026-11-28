@@ -1,3 +1,14 @@
+"""Historical all-rows preprocessing for exploratory analysis.
+
+WARNING: this pipeline is NOT valid input for the corrected benchmark. It runs
+missing-data handling, outlier and skew transforms, redundancy and low-variance
+removal, target-based feature selection and scaling on ALL rows before any
+train/validation/test split. Its output drops the ID columns, so split-aware runners
+cannot apply a split manifest to it. Corrected runs use the extracted features CSV
+(which keeps stay_id) with `--split-manifest`, and fit learned steps on training
+rows (see `preprocessing/train_only.py`).
+"""
+
 import pandas as pd
 import numpy as np
 import os
@@ -10,6 +21,12 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 from preprocessing import *
+
+ALL_ROWS_WARNING = (
+    "WARNING: src/data_preprocessing.py fits its steps on ALL rows before any split. "
+    "Its output is NOT valid input for the corrected benchmark; use it for EDA only."
+)
+
 
 def enhanced_preprocess_pipeline(
     input_path, 
@@ -48,6 +65,7 @@ def enhanced_preprocess_pipeline(
     pandas.DataFrame
         Preprocessed dataframe
     """
+    print(ALL_ROWS_WARNING, flush=True)
     print("Starting enhanced data preprocessing pipeline...")
     print(f"Target column: {target_col}")
     print(f"Model type: {model_type}")

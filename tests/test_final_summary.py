@@ -60,6 +60,35 @@ def _write_suite_outputs(tmp_path):
             },
         ]
     ).to_csv(suite / "model_suite_results.csv", index=False)
+    # Validation rows make logistic the validation winner, while xgboost wins on test.
+    validation_rows = pd.DataFrame(
+        [
+            {
+                "model_name": "logistic",
+                "split": "validation",
+                "threshold_policy": "balanced_f1",
+                "auc_roc": 0.80,
+                "average_precision": 0.61,
+                "brier_score": 0.17,
+                "threshold": 0.41,
+                "n": 60,
+            },
+            {
+                "model_name": "xgboost",
+                "split": "validation",
+                "threshold_policy": "balanced_f1",
+                "auc_roc": 0.74,
+                "average_precision": 0.50,
+                "brier_score": 0.18,
+                "threshold": 0.35,
+                "n": 60,
+            },
+        ]
+    )
+    pd.concat(
+        [pd.read_csv(suite / "model_suite_results.csv"), validation_rows],
+        ignore_index=True,
+    ).to_csv(suite / "model_suite_results.csv", index=False)
     pd.DataFrame(
         [
             {
@@ -96,7 +125,8 @@ def test_final_summary_summarizes_aggregate_model_suite_outputs(tmp_path):
     assert "TODO 1" in report
     assert "Completed models: 2" in report
     assert "Skipped models: 1" in report
-    assert "Best model by average precision/AUC-ROC sort: `xgboost`" in report
+    assert "Best model by validation average precision (AUC-ROC tie-break): `logistic`" in report
+    assert "Best model by validation average precision (AUC-ROC tie-break): `xgboost`" not in report
     assert "Feature dictionary rows: 2" in report
     assert "does not write row-level predictions" in report
 

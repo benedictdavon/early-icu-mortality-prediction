@@ -2,6 +2,8 @@
 import pandas as pd
 import numpy as np
 
+from temperature_units import check_celsius_temperature_column
+
 def add_clinical_derived_features(features_df):
     """Add clinically meaningful derived features based on raw measurements."""
     print("Adding clinically meaningful derived features...")
@@ -292,15 +294,14 @@ def clean_clinical_measurements(features_df):
         df['bmi'] = df['bmi'].clip(10, 80)
         print(f"BMI: capped {outliers_before} implausible values outside 10-80 range")
     
-    # 2. Temperature validation (handle both F and C)
+    # 2. Temperature validation (inputs are Celsius after ingestion)
     for temp_col in [col for col in df.columns if 'temp' in col.lower() and '_mean' in col.lower()]:
         if temp_col in df.columns and not df[temp_col].empty:
-            # Check if values seem to be in Fahrenheit (median > 90)
-            if df[temp_col].median() > 90:
-                print(f"{temp_col} appears to be in Fahrenheit, converting to Celsius")
-                # Convert F to C but only for values that appear to be in F
-                f_mask = df[temp_col] > 90
-                df.loc[f_mask, temp_col] = (df.loc[f_mask, temp_col] - 32) * 5/9
+            # Raw "_mean" summaries are Celsius (item 223761 is converted at ingestion).
+            # Derived columns such as temp_mean_squared or temp_mean_log are skipped.
+            # Fail on Fahrenheit-scale values instead of guessing by median.
+            if temp_col.lower().endswith('_mean'):
+                check_celsius_temperature_column(df[temp_col], temp_col)
                 
             # Cap at plausible values
             outliers_before = sum((df[temp_col] < 35) | (df[temp_col] > 42))

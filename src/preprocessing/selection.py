@@ -467,7 +467,7 @@ def remove_redundant_features(df, correlation_threshold=0.85, keep_transformed=T
         'heart_rate', 'resp_rate', 'sbp', 'dbp', 'map', 'spo2', 'temp',
         'lactate', 'creatinine', 'bun', 'glucose', 'wbc', 'platelets',
         'hemoglobin', 'sodium', 'potassium', 'age', 'shock_index', 'bmi',
-        'duration_hours', 'anion_gap'
+        'anion_gap'
     ]
     
     # Define transform suffixes that indicate derived features
@@ -475,7 +475,8 @@ def remove_redundant_features(df, correlation_threshold=0.85, keep_transformed=T
     
     # Get numeric features without missing indicators
     numeric_features = [col for col in processed_df.select_dtypes(include=[np.number]).columns
-                      if not col.endswith('_missing') and not col.startswith('has_')]
+                      if not col.endswith('_missing') and not col.startswith('has_')
+                      and col != 'prior_metastatic_cancer']
     
     # Categorize features
     clinical_features = []

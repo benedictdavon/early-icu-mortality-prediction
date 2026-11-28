@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +12,12 @@ import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from evaluation.selection import validation_model_order
+
 DEFAULT_SUITE_DIR = ROOT / "results" / "model_suite"
 DEFAULT_OUTPUT = ROOT / "report" / "FINAL_SUMMARY.md"
 DEFAULT_FEATURE_DICTIONARY = ROOT / "docs" / "feature_dictionary.csv"
@@ -113,8 +120,15 @@ def summarize_statuses(statuses: list[dict]) -> dict:
 
 
 def select_primary_results(results: pd.DataFrame, policy: str) -> pd.DataFrame:
+    """Test rows for the primary policy, ordered by validation rank.
+
+    The order comes from validation AP (AUROC tie-break). Test metrics are only
+    displayed and never affect the ranking.
+    """
     if results.empty:
         return results
+    order = validation_model_order(results, policy=policy)
+    rank = {name: position for position, name in enumerate(order)}
     filtered = results.copy()
     if "split" in filtered.columns:
         filtered = filtered[filtered["split"] == "test"]
@@ -123,9 +137,11 @@ def select_primary_results(results: pd.DataFrame, policy: str) -> pd.DataFrame:
         if not policy_rows.empty:
             filtered = policy_rows
     filtered = filtered[_metric_columns(filtered)]
-    sort_cols = [col for col in ["average_precision", "auc_roc"] if col in filtered.columns]
-    if sort_cols:
-        filtered = filtered.sort_values(sort_cols, ascending=False)
+    filtered = (
+        filtered.assign(_rank=filtered["model_name"].map(rank))
+        .sort_values("_rank", kind="mergesort")
+        .drop(columns="_rank")
+    )
     return filtered
 
 
@@ -208,7 +224,7 @@ def build_final_summary(
             [
                 f"Primary policy: `{primary_policy}` selected on validation data.",
                 (
-                    f"Best model by average precision/AUC-ROC sort: `{row.get('model_name', 'unknown')}` "
+                    f"Best model by validation average precision (AUC-ROC tie-break): `{row.get('model_name', 'unknown')}` "
                     f"with AUC-ROC {_format_number(row.get('auc_roc'))}, "
                     f"average precision {_format_number(row.get('average_precision'))}, "
                     f"F1 {_format_number(row.get('f1'))}, and recall {_format_number(row.get('recall'))}."

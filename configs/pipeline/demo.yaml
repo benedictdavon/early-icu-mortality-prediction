@@ -1,0 +1,86 @@
+# Synthetic CPU demo profile. Tiny models, two seeds, CPU only.
+#
+#   python -m pipeline run --profile demo --run-dir results/demo_run
+#
+# data_dir points at a synthetic MIMIC-shaped tree (hosp/, icu/) that the demo data step
+# creates. It is not real data and should never be pointed at the restricted data directory.
+# Nothing here names a local absolute path.
+
+name: demo
+description: Synthetic CPU demo. Tiny models, two seeds, every stage on.
+
+data_dir: data/demo
+device: cpu
+require_gpu: false
+preflight_tests: false
+
+seed: 42
+
+# Seeds for the corrected benchmark. run_corrected_benchmark defaults to min_seeds 3 and refuses
+# fewer seeds. This demo passes min_seeds 2 explicitly to the benchmark on purpose. Full runs keep
+# the default of 3. Do not lower min_seeds on a full run.
+seeds: [1, 2]
+min_seeds: 2
+
+cohort_version: null          # null: the run directory name is the cohort label
+skip_existing_artifacts: true
+rebuild_split_manifest: false
+
+target_col: mortality
+bootstrap_iterations: 20      # run_model_suite paired bootstrap
+n_boot: 50                    # run_corrected_benchmark paired bootstrap
+bootstrap_seed: 42
+
+models: [logistic, xgboost]
+
+# The budget applies to the model suite and the XGBoost ablation, fit on training rows only.
+feature_selection:
+  method: xgboost
+  max_features: 20
+
+xgboost_ablation:
+  n_estimators: 20
+  early_stopping_rounds: 5
+
+model_configs:
+  lightgbm_gpu: false
+  overrides:
+    xgboost:
+      n_estimators: 20        # tiny for the demo; configs/models/xgboost.yaml keeps 1000
+
+# Merged over configs/mafnet.yaml and written to <run-dir>/configs/mafnet.yaml.
+# Shapes stay valid (transformer heads divide the hidden size). Epochs are tiny.
+mafnet:
+  model:
+    temporal_hidden_dim: 16
+    transformer_heads: 2
+    transformer_ff_dim: 32
+    static_hidden_dim: 8
+    aggregate_hidden_dim_1: 16
+    aggregate_hidden_dim_2: 8
+    fusion_dim: 16
+    classifier_hidden_1: 8
+    classifier_hidden_2: 4
+  training:
+    batch_size: 32
+    pretrain_epochs: 1
+    max_epochs: 2
+    early_stopping_patience: 2
+
+# Which stages run. Stages not listed here are always on (cohort, features, events,
+# split_manifest, validate_inputs).
+stages:
+  storetime_report: true
+  train_suite: true
+  train_xgboost: true
+  train_benchmark: true
+  evaluate: true
+  report: true
+
+report:
+  final_summary: true
+
+# Optional per-file overrides, relative to the checkout root. Empty: derived from data_dir.
+# The cohort and feature stages write to <data_dir>/processed, so only change these to point at
+# files that are already there.
+paths: {}

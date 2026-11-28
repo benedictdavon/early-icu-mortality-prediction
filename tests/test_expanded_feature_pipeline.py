@@ -15,6 +15,7 @@ def _cohort() -> pd.DataFrame:
         {
             "stay_id": [1, 2],
             "subject_id": [100, 101],
+            "hadm_id": [1001, 1002],
             "intime": pd.to_datetime(
                 ["2025-01-01 00:00:00", "2025-01-01 00:00:00"]
             ),
@@ -26,17 +27,19 @@ def _cohort() -> pd.DataFrame:
 
 
 def _chart_data() -> pd.DataFrame:
+    charttime = pd.to_datetime(
+        [
+            "2025-01-01 00:30:00",
+            "2025-01-01 06:00:00",
+            "2025-01-01 06:00:01",
+            "2025-01-01 07:00:00",
+        ]
+    )
     return pd.DataFrame(
         {
             "stay_id": [1, 1, 1, 2],
-            "charttime": pd.to_datetime(
-                [
-                    "2025-01-01 00:30:00",
-                    "2025-01-01 06:00:00",
-                    "2025-01-01 06:00:01",
-                    "2025-01-01 07:00:00",
-                ]
-            ),
+            "charttime": charttime,
+            "storetime": charttime,
             "itemid": [220045, 220045, 220045, 220045],
             "valuenum": [80.0, 100.0, 999.0, 250.0],
         }
@@ -49,10 +52,16 @@ def _write_lab_data(tmp_path):
     labs = pd.DataFrame(
         {
             "subject_id": [100, 100, 101],
+            "hadm_id": [1001, 1001, 1002],
             "charttime": [
                 "2025-01-01 05:30:00",
                 "2025-01-01 06:30:00",
                 "2025-01-01 05:00:00",
+            ],
+            "storetime": [
+                "2025-01-01 05:45:00",
+                "2025-01-01 06:45:00",
+                "2025-01-01 05:10:00",
             ],
             "itemid": [50813, 50813, 50813],
             "valuenum": [2.5, 9.9, 1.0],

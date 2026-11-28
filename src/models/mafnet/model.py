@@ -2,8 +2,19 @@
 
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
+# Initial input-decay rate, in units of the normalized delta. Deltas reach the model as
+# log1p(min(hours, 6)) / log1p(6) (TemporalTensorNormalizer.transform_bundle), so one 15-minute
+# bin is ~0.11, 1 hour is ~0.36 and the 6-hour clip is 1.0. A rate of 1.0 gives gamma ~0.89 after
+# one bin, ~0.70 after 1 hour and ~0.37 at the clip: a modest starting decay that training can
+# move. Decay is a power law in hours, gamma = (1 + hours) ** (-rate / log(7)), not a fixed
+# half-life.
+INPUT_DECAY_INIT_RATE = 1.0
 
 
 class MissingnessAwareTemporalEncoder(nn.Module):
@@ -33,8 +44,12 @@ class MissingnessAwareTemporalEncoder(nn.Module):
         self.use_decay = bool(use_decay)
         self.use_transformer = bool(use_transformer)
 
-        self.input_decay_w = nn.Parameter(torch.zeros(n_channels))
-        self.input_decay_b = nn.Parameter(torch.zeros(n_channels))
+        # Per-channel input-decay rate = softplus(raw), always positive. raw is set so that the
+        # initial rate is INPUT_DECAY_INIT_RATE. The old zero-initialized ReLU form had zero
+        # gradient at initialization and never learned.
+        self.input_decay_raw_rate = nn.Parameter(
+            torch.full((n_channels,), math.log(math.expm1(INPUT_DECAY_INIT_RATE)))
+        )
         self.hidden_decay = nn.Linear(n_channels, hidden_dim)
 
         self.input_projection = nn.Sequential(
@@ -75,6 +90,44 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             nn.Dropout(0.20),
         )
 
+    def input_decay_gamma(self, delta: torch.Tensor) -> torch.Tensor:
+        """Per-channel input-decay factor exp(-rate * delta); exactly 1 where delta is 0."""
+        rate = F.softplus(self.input_decay_raw_rate)
+        return torch.exp(-rate * delta)
+
+    def _load_from_state_dict(
+        self,
+        state_dict,
+        prefix,
+        local_metadata,
+        strict,
+        missing_keys,
+        unexpected_keys,
+        error_msgs,
+    ) -> None:
+        # Checkpoints from before the softplus-rate parameterization cannot be loaded into this
+        # module. Report that directly, including with strict=False, instead of loading partially.
+        legacy_keys = [
+            prefix + name
+            for name in ("input_decay_w", "input_decay_b")
+            if prefix + name in state_dict
+        ]
+        if legacy_keys:
+            error_msgs.append(
+                "checkpoint has retired input-decay parameters "
+                f"({', '.join(legacy_keys)}) that are incompatible with input_decay_raw_rate. "
+                "Retrain the model from scratch."
+            )
+        super()._load_from_state_dict(
+            state_dict,
+            prefix,
+            local_metadata,
+            strict,
+            missing_keys,
+            unexpected_keys,
+            error_msgs,
+        )
+
     def forward(
         self,
         x: torch.Tensor,
@@ -93,6 +146,9 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             raise ValueError(f"expected at most {self.n_time_steps} time steps, got {n_steps}")
 
         h = x.new_zeros(batch_size, self.hidden_dim)
+        # x_last starts at zero. Values are standardized on the training split
+        # (TemporalTensorNormalizer.fit, then masked), so zero is the training mean, and
+        # x_decay = gamma * x_last decays toward that mean as in GRU-D.
         x_last = x.new_zeros(batch_size, n_channels)
         hidden_states = []
 
@@ -103,7 +159,7 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             c_t = count[:, step, :]
 
             if self.use_decay:
-                gamma_x = torch.exp(-torch.relu(self.input_decay_w * d_t + self.input_decay_b))
+                gamma_x = self.input_decay_gamma(d_t)
                 x_decay = gamma_x * x_last
                 x_hat = m_t * x_t + (1.0 - m_t) * x_decay
                 x_last = m_t * x_t + (1.0 - m_t) * x_last
@@ -118,8 +174,10 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             h = self.gru_cell(projected, h)
             hidden_states.append(h.unsqueeze(1))
 
-        sequence = torch.cat(hidden_states, dim=1)
-        sequence = sequence + self.pos_emb[:, :n_steps, :]
+        # GRU states before positional embedding and attention. State t depends only on bins <= t,
+        # so this is the causal sequence that the next-bin forecast reads.
+        gru_sequence = torch.cat(hidden_states, dim=1)
+        sequence = gru_sequence + self.pos_emb[:, :n_steps, :]
         sequence = self.transformer(sequence)
 
         attention_scores = self.attention(sequence).squeeze(-1)
@@ -132,6 +190,7 @@ class MissingnessAwareTemporalEncoder(nn.Module):
         return {
             "patient_embedding": patient_embedding,
             "sequence_embedding": sequence,
+            "gru_sequence_embedding": gru_sequence,
             "attention_weights": attention_weights,
         }
 
@@ -274,14 +333,19 @@ class TemporalReconstructionHead(nn.Module):
 
 
 class MeasurementForecastHead(nn.Module):
-    """Predict whether each channel is measured in the next bin."""
+    """Predict whether each channel is measured in the next bin.
+
+    Input is the causal GRU state sequence [B, T, H]. Output index s is computed from the state
+    after bin s and predicts the measurement mask at bin s + 1, so the output is [B, T - 1, C]
+    and its target is mask[:, 1:, :]. The final state has no next-bin target and is dropped here.
+    """
 
     def __init__(self, hidden_dim: int, n_channels: int) -> None:
         super().__init__()
         self.head = nn.Linear(hidden_dim, n_channels)
 
-    def forward(self, sequence_embedding: torch.Tensor) -> torch.Tensor:
-        return self.head(sequence_embedding[:, :-1, :])
+    def forward(self, gru_sequence_embedding: torch.Tensor) -> torch.Tensor:
+        return self.head(gru_sequence_embedding[:, :-1, :])
 
 
 class MAFNet(nn.Module):
@@ -303,20 +367,35 @@ class MAFNet(nn.Module):
         use_decay: bool = True,
         use_transformer: bool = True,
         use_gated_fusion: bool = True,
+        use_temporal_branch: bool = True,
     ) -> None:
         super().__init__()
+        self.use_temporal_branch = bool(use_temporal_branch)
         self.use_static_branch = bool(use_static_branch)
         self.use_aggregate_branch = bool(use_aggregate_branch)
-        self.temporal_encoder = MissingnessAwareTemporalEncoder(
-            n_channels=n_temporal_channels,
-            hidden_dim=hidden_dim,
-            n_time_steps=n_time_steps,
-            n_heads=n_heads,
-            transformer_ff_dim=transformer_ff_dim,
-            dropout=temporal_dropout,
-            transformer_layers=transformer_layers,
-            use_decay=use_decay,
-            use_transformer=use_transformer,
+        self.hidden_dim = int(hidden_dim)
+        if not self.use_temporal_branch and (not self.use_static_branch or self.use_aggregate_branch):
+            raise ValueError(
+                "use_temporal_branch=False is the static-only model; it requires "
+                "use_static_branch=True and use_aggregate_branch=False"
+            )
+        # The static-only model has no temporal encoder or temporal auxiliary heads. Its fusion
+        # and classifier stay the same modules, fed a zero temporal embedding, so the static
+        # path is identical to temporal + static apart from the missing temporal signal.
+        self.temporal_encoder = (
+            MissingnessAwareTemporalEncoder(
+                n_channels=n_temporal_channels,
+                hidden_dim=hidden_dim,
+                n_time_steps=n_time_steps,
+                n_heads=n_heads,
+                transformer_ff_dim=transformer_ff_dim,
+                dropout=temporal_dropout,
+                transformer_layers=transformer_layers,
+                use_decay=use_decay,
+                use_transformer=use_transformer,
+            )
+            if self.use_temporal_branch
+            else None
         )
         self.static_encoder = StaticEncoder(n_static_features)
         self.aggregate_encoder = AggregateEncoder(n_aggregate_features)
@@ -328,27 +407,42 @@ class MAFNet(nn.Module):
             use_gate=use_gated_fusion,
         )
         self.classifier = MortalityClassifier(input_dim=self.fusion.output_dim)
-        self.reconstruction_head = TemporalReconstructionHead(hidden_dim, n_temporal_channels)
-        self.measurement_forecast_head = MeasurementForecastHead(hidden_dim, n_temporal_channels)
+        self.reconstruction_head = (
+            TemporalReconstructionHead(hidden_dim, n_temporal_channels)
+            if self.use_temporal_branch
+            else None
+        )
+        self.measurement_forecast_head = (
+            MeasurementForecastHead(hidden_dim, n_temporal_channels)
+            if self.use_temporal_branch
+            else None
+        )
 
     def forward(
         self,
-        x_temporal: torch.Tensor,
-        mask_temporal: torch.Tensor,
-        delta_temporal: torch.Tensor,
-        count_temporal: torch.Tensor,
+        x_temporal: torch.Tensor | None,
+        mask_temporal: torch.Tensor | None,
+        delta_temporal: torch.Tensor | None,
+        count_temporal: torch.Tensor | None,
         x_static: torch.Tensor,
         x_aggregate: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
-        temporal_out = self.temporal_encoder(
-            x_temporal,
-            mask_temporal,
-            delta_temporal,
-            count_temporal,
-        )
-        h_temporal = temporal_out["patient_embedding"]
-        h_sequence = temporal_out["sequence_embedding"]
-        batch_size = h_temporal.shape[0]
+        batch_size = x_static.shape[0]
+        outputs: dict[str, torch.Tensor] = {}
+        if self.use_temporal_branch:
+            temporal_out = self.temporal_encoder(
+                x_temporal,
+                mask_temporal,
+                delta_temporal,
+                count_temporal,
+            )
+            h_temporal = temporal_out["patient_embedding"]
+            h_sequence = temporal_out["sequence_embedding"]
+            h_gru_sequence = temporal_out["gru_sequence_embedding"]
+            outputs["temporal_attention"] = temporal_out["attention_weights"]
+        else:
+            # Temporal inputs are not read at all; the zero embedding keeps the fusion shape fixed.
+            h_temporal = x_static.new_zeros(batch_size, self.hidden_dim)
         h_static = (
             self.static_encoder(x_static)
             if self.use_static_branch
@@ -362,13 +456,12 @@ class MAFNet(nn.Module):
         z_fused, gate_weights = self.fusion(h_temporal, h_static, h_aggregate)
         mortality_logit = self.classifier(z_fused)
 
-        return {
-            "mortality_logit": mortality_logit,
-            "x_recon": self.reconstruction_head(h_sequence),
-            "mask_next_logit": self.measurement_forecast_head(h_sequence),
-            "gate_weights": gate_weights,
-            "temporal_attention": temporal_out["attention_weights"],
-        }
+        outputs["mortality_logit"] = mortality_logit
+        outputs["gate_weights"] = gate_weights
+        if self.use_temporal_branch:
+            outputs["x_recon"] = self.reconstruction_head(h_sequence)
+            outputs["mask_next_logit"] = self.measurement_forecast_head(h_gru_sequence)
+        return outputs
 
     def predict_proba(
         self,

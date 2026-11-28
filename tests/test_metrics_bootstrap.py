@@ -120,7 +120,9 @@ def test_paired_bootstrap_metric_difference_schema():
         "n_boot",
         "n_success",
         "confidence",
+        "resampling_unit",
     }
+    assert result["resampling_unit"] == "stay"
     assert result["model_a"] == "model_a"
     assert result["model_b"] == "model_b"
     assert result["metric"] == "average_precision"

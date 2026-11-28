@@ -30,8 +30,10 @@ def parse_args():
                         help='Enable SHAP value analysis for supported models')
     parser.add_argument('--no-shap', dest='shap', action='store_false',
                         help='Skip SHAP value analysis')
-    parser.add_argument('--ensemble-size', type=int, default=5, 
+    parser.add_argument('--ensemble-size', type=int, default=5,
                         help='Number of models in ensemble (default: 5)')
+    parser.add_argument('--split-manifest', type=str, default=None,
+                        help='Split manifest CSV from tools/make_split_manifest.py (recommended)')
     parser.set_defaults(tune=True, early_stopping=True, shap=True)
     args = parser.parse_args()
     if args.model == 'xgboost-ensemble':
@@ -63,11 +65,12 @@ def get_model_class(model_type):
     else:
         raise ValueError(f"Unknown model type: {model_type}")
 
-def train_and_evaluate_model(model, data_path, tune=True, early_stopping=True, use_shap=True):
+def train_and_evaluate_model(model, data_path, tune=True, early_stopping=True, use_shap=True,
+                             split_manifest=None):
     """Train and evaluate a model"""
     # Load data
     print("Loading data...")
-    model.load_data(data_path)
+    model.load_data(data_path, split_manifest=split_manifest)
     
     # For logistic regression, select important features first
     if model.__class__.__name__ == 'ICUMortalityLogisticRegression':
@@ -159,11 +162,11 @@ def train_and_evaluate_model(model, data_path, tune=True, early_stopping=True, u
     
     return evaluation
 
-def train_and_evaluate_ensemble(model, data_path, tune=False, ensemble_size=5):
+def train_and_evaluate_ensemble(model, data_path, tune=False, ensemble_size=5, split_manifest=None):
     """Train and evaluate an ensemble of XGBoost models"""
     # Load data
     print("Loading data...")
-    model.load_data(data_path)
+    model.load_data(data_path, split_manifest=split_manifest)
     
     # Skip hyperparameter tuning for ensemble to save time
     if tune:
@@ -280,7 +283,8 @@ if __name__ == "__main__":
                 model=model, 
                 data_path=data_path,
                 tune=args.tune,
-                ensemble_size=args.ensemble_size
+                ensemble_size=args.ensemble_size,
+                split_manifest=args.split_manifest
             )
             
             print("\n" + "=" * 80)
@@ -301,7 +305,8 @@ if __name__ == "__main__":
                 data_path=data_path,
                 tune=args.tune,
                 early_stopping=args.early_stopping,
-                use_shap=args.shap
+                use_shap=args.shap,
+                split_manifest=args.split_manifest
             )
             
             print("\n" + "=" * 80)

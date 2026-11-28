@@ -6,14 +6,26 @@ import multiprocessing as mp
 from functools import partial
 from tqdm import tqdm
 
-def extract_lab_results_parallel(cohort, hospital_path):
-    """Extract laboratory results using parallel processing."""
+from .observation_eligibility import (
+    classify_observation_events,
+    exclusion_counts,
+    format_exclusion_table,
+    select_observation_events,
+    validate_lookback_hours,
+)
+
+def extract_lab_results_parallel(cohort, hospital_path, lookback_hours=0.0):
+    """Extract laboratory results using parallel processing.
+
+    Labs are eligible under the shared observation rules and are placed at
+    their storetime (availability_time).
+    """
+    lookback_hours = validate_lookback_hours(lookback_hours)
     # Load labs - this is a large file, so we'll use efficient loading
     print("Loading lab events data...")
     labs = pd.read_csv(os.path.join(hospital_path, '_labevents.csv'),
-                      usecols=['subject_id', 'charttime', 'itemid', 'valuenum'])
-    labs['charttime'] = pd.to_datetime(labs['charttime'])
-    
+                      usecols=['subject_id', 'hadm_id', 'charttime', 'storetime', 'itemid', 'valuenum'])
+
     # Define lab test item IDs
     lab_items = {
         'bun': [51006],                   # Blood Urea Nitrogen
@@ -39,9 +51,23 @@ def extract_lab_results_parallel(cohort, hospital_path):
     
     # Pre-filter lab data to only include relevant lab tests and cohort patients
     all_lab_ids = [id for ids in lab_items.values() for id in ids]
-    lab_data = labs[labs['itemid'].isin(all_lab_ids) & labs['subject_id'].isin(subject_ids)]
+    item_to_variable = {itemid: name for name, ids in lab_items.items() for itemid in ids}
+    lab_data = labs[labs['itemid'].isin(all_lab_ids) & labs['subject_id'].isin(subject_ids)].copy()
+    lab_data['variable'] = lab_data['itemid'].map(item_to_variable)
+
+    # Apply the observation rules: window, storetime availability, admission key
+    classified = classify_observation_events(
+        lab_data,
+        cohort,
+        key_col='subject_id',
+        source='lab',
+        lookback_hours=lookback_hours,
+    )
+    for line in format_exclusion_table(exclusion_counts(classified, by='variable')):
+        print(f"Lab exclusions {line}")
+    lab_data = classified[classified['exclusion_reason'].isna()]
     print(f"Filtered to {len(lab_data)} lab records")
-    
+
     # Split patients into batches for parallel processing
     num_cores = mp.cpu_count()
     batch_size = max(1, len(subject_ids) // num_cores)
@@ -54,7 +80,14 @@ def extract_lab_results_parallel(cohort, hospital_path):
     with mp.Pool(num_cores) as pool:
         for lab_name, itemids in lab_items.items():
             print(f"Processing {lab_name}...")
-            lab_func = partial(process_lab_batch, lab_name, itemids, lab_data, cohort_dict=cohort_dict)
+            lab_func = partial(
+                process_lab_batch,
+                lab_name,
+                itemids,
+                lab_data,
+                cohort_dict=cohort_dict,
+                lookback_hours=lookback_hours,
+            )
             lab_results = list(tqdm(pool.imap(lab_func, patient_batches), total=len(patient_batches)))
             
             # Combine results
@@ -73,8 +106,12 @@ def extract_lab_results_parallel(cohort, hospital_path):
     return merged_df
 
 
-def process_lab_batch(lab_name, itemids, lab_data, patient_batch, cohort_dict):
-    """Process a batch of patients for one lab test with missingness indicators and focused aggregates."""
+def process_lab_batch(lab_name, itemids, lab_data, patient_batch, cohort_dict, lookback_hours=0.0):
+    """Process a batch of patients for one lab test with missingness indicators and focused aggregates.
+
+    ``lab_data`` must already be eligible under the observation rules. The
+    window check here repeats the charttime bound as a safeguard.
+    """
     # Initialize storage for more focused aggregated values
     result_data = {
         f'{lab_name}_mean': [],
@@ -92,19 +129,20 @@ def process_lab_batch(lab_name, itemids, lab_data, patient_batch, cohort_dict):
         if subject_id in cohort_dict:
             intime = cohort_dict[subject_id]['intime']
             window_end = cohort_dict[subject_id]['window_end']
-            
+            lower = intime - pd.Timedelta(hours=lookback_hours)
+
             # Get lab measurements within time window
             pt_labs = this_lab_data[
-                (this_lab_data['subject_id'] == subject_id) & 
-                (this_lab_data['charttime'] >= intime) & 
+                (this_lab_data['subject_id'] == subject_id) &
+                (this_lab_data['charttime'] >= lower) &
                 (this_lab_data['charttime'] <= window_end)
             ]
-            
+
             if len(pt_labs) > 0:
                 values = pt_labs['valuenum']
-                
-                # Sort by time for delta calculation
-                sorted_labs = pt_labs.sort_values('charttime')
+
+                # Sort by release time (storetime) for delta calculation
+                sorted_labs = pt_labs.sort_values('availability_time')
                 first_val = sorted_labs.iloc[0]['valuenum']
                 last_val = sorted_labs.iloc[-1]['valuenum']
                 
@@ -125,16 +163,16 @@ def process_lab_batch(lab_name, itemids, lab_data, patient_batch, cohort_dict):
     return pd.DataFrame(result_data)
 
 
-def extract_inr(cohort, hosp_path):
-    """Extract INR (International Normalized Ratio) values."""
+def extract_inr(cohort, hosp_path, lookback_hours=0.0):
+    """Extract INR (International Normalized Ratio) values under the observation rules."""
     print("Extracting INR values...")
-    
+    lookback_hours = validate_lookback_hours(lookback_hours)
+
     try:
         # Load lab events data
         labs = pd.read_csv(os.path.join(hosp_path, '_labevents.csv'),
-                         usecols=['subject_id', 'charttime', 'itemid', 'valuenum'])
-        labs['charttime'] = pd.to_datetime(labs['charttime'])
-        
+                         usecols=['subject_id', 'hadm_id', 'charttime', 'storetime', 'itemid', 'valuenum'])
+
         # Load lab items dictionary to verify INR itemids
         try:
             d_labitems = pd.read_csv(os.path.join(hosp_path, '_d_labitems.csv'))
@@ -176,32 +214,37 @@ def extract_inr(cohort, hosp_path):
         
         # Create dictionary for cohort info lookup
         cohort_dict = cohort.set_index('subject_id')[['intime', 'window_end']].to_dict('index')
-        
+
         # Initialize results
         result_data = {
             'inr_mean': [],
-            'inr_max': [], 
+            'inr_max': [],
             'inr_measured': [],
             'subject_id': []
         }
-        
+
         # Print some info about the distribution of the two different INR item IDs
         id_counts = inr_data['itemid'].value_counts()
         for item_id in inr_itemids:
             if item_id in id_counts:
                 print(f"ItemID {item_id} has {id_counts[item_id]} measurements")
-        
+
+        # Apply the observation rules before aggregating
+        inr_classified = classify_observation_events(
+            inr_data,
+            cohort,
+            key_col='subject_id',
+            source='lab',
+            lookback_hours=lookback_hours,
+        )
+        for line in format_exclusion_table(exclusion_counts(inr_classified)):
+            print(f"INR exclusions {line}")
+        inr_eligible = inr_classified[inr_classified['exclusion_reason'].isna()]
+
         for subject_id in tqdm(subject_ids, desc="Processing INR values"):
             if subject_id in cohort_dict:
-                intime = cohort_dict[subject_id]['intime']
-                window_end = cohort_dict[subject_id]['window_end']
-                
-                # Get INR measurements within time window
-                pt_inr = inr_data[
-                    (inr_data['subject_id'] == subject_id) & 
-                    (inr_data['charttime'] >= intime) & 
-                    (inr_data['charttime'] <= window_end)
-                ]
+                # Get INR measurements that are eligible under the observation rules
+                pt_inr = inr_eligible[inr_eligible['subject_id'] == subject_id]
                 
                 if not pt_inr.empty:
                     values = pt_inr['valuenum'].dropna()
@@ -247,17 +290,17 @@ def extract_inr(cohort, hosp_path):
         return inr_df
 
 
-def extract_urine_output(cohort, icu_path):
+def extract_urine_output(cohort, icu_path, lookback_hours=0.0):
     """Extract urine output measurements within the observation window using chartevents."""
     print("Extracting urine output measurements from chartevents...")
-    
+    lookback_hours = validate_lookback_hours(lookback_hours)
+
     try:
         # Load chart events data for urine
         charts = pd.read_csv(os.path.join(icu_path, '_chartevents.csv'),
-                           usecols=['stay_id', 'charttime', 'itemid', 'valuenum'],
+                           usecols=['stay_id', 'charttime', 'storetime', 'itemid', 'valuenum'],
                            dtype={'itemid': int, 'stay_id': int, 'valuenum': float})
-        charts['charttime'] = pd.to_datetime(charts['charttime'])
-        
+
         # Urine output itemids in chartevents
         # Based on MIMIC-IV documentation and d_items
         urine_itemids = [
@@ -279,26 +322,31 @@ def extract_urine_output(cohort, icu_path):
         
         # Filter to only relevant itemids and cohort patients
         stay_ids = set(cohort['stay_id'])
-        urine_data = charts[charts['itemid'].isin(urine_itemids) & 
+        urine_data = charts[charts['itemid'].isin(urine_itemids) &
                           charts['stay_id'].isin(stay_ids)].copy()
-        
+
+        # Apply the observation rules before summing
+        urine_classified = classify_observation_events(
+            urine_data,
+            cohort,
+            key_col='stay_id',
+            source='chart',
+            lookback_hours=lookback_hours,
+        )
+        for line in format_exclusion_table(exclusion_counts(urine_classified)):
+            print(f"Urine exclusions {line}")
+        urine_eligible = urine_classified[urine_classified['exclusion_reason'].isna()]
+
         # Dictionary for cohort info lookup
         cohort_dict = cohort.set_index('stay_id')[['intime', 'window_end']].to_dict('index')
-        
+
         # Prepare results dataframe
         result = []
-        
+
         for stay_id in tqdm(stay_ids, desc="Processing urine output"):
             if stay_id in cohort_dict:
-                intime = cohort_dict[stay_id]['intime']
-                window_end = cohort_dict[stay_id]['window_end']
-                
-                # Get urine measurements within time window
-                pt_urine = urine_data[
-                    (urine_data['stay_id'] == stay_id) & 
-                    (urine_data['charttime'] >= intime) & 
-                    (urine_data['charttime'] <= window_end)
-                ]
+                # Urine measurements that are eligible under the observation rules
+                pt_urine = urine_eligible[urine_eligible['stay_id'] == stay_id]
                 
                 if not pt_urine.empty:
                     # Sum all urine output within window
@@ -333,42 +381,46 @@ def extract_urine_output(cohort, icu_path):
         return urine_df
 
 
-def calculate_bmi(cohort, chart_data):
-    """Calculate BMI from height and weight measurements within the first 6h."""
+def calculate_bmi(cohort, chart_data, lookback_hours=0.0):
+    """Calculate BMI from height and weight measurements within the observation window."""
+    lookback_hours = validate_lookback_hours(lookback_hours)
     # Extract unique stay_ids for faster filtering
     stay_ids = set(cohort['stay_id'])
-    
+
     # Expanded set of height and weight itemids
     height_ids = [226730, 226707, 1394, 216235, 3486, 3485]  # Added more height itemids
     weight_ids = [226512, 226531, 224639, 763, 3580, 3693, 3581]  # Added more weight itemids
-    
+
     # Create masks for faster filtering
     ht_mask = chart_data['itemid'].isin(height_ids) & chart_data['stay_id'].isin(stay_ids)
     wt_mask = chart_data['itemid'].isin(weight_ids) & chart_data['stay_id'].isin(stay_ids)
-    
+
     # Filter the data once
     height_data = chart_data[ht_mask].copy()
     weight_data = chart_data[wt_mask].copy()
-    
+
+    # Apply the observation rules (window, storetime availability) to both
+    height_data, height_counts = select_observation_events(
+        height_data, cohort, key_col='stay_id', source='chart', lookback_hours=lookback_hours,
+    )
+    weight_data, weight_counts = select_observation_events(
+        weight_data, cohort, key_col='stay_id', source='chart', lookback_hours=lookback_hours,
+    )
+    print(f"BMI height exclusions: {height_counts}")
+    print(f"BMI weight exclusions: {weight_counts}")
+
     # Create dictionaries for O(1) lookup time
     cohort_dict = cohort.set_index('stay_id')[['intime', 'window_end_bmi']].to_dict('index')
-    
-    # Strict first-6-hour observation window for leakage-safe prediction.
-    window_hours = 6
-    
+
     # Extract heights with vectorized operations where possible
     height_data = height_data.sort_values('charttime')
     height_valid = []
-    
+
     for stay_id, group in height_data.groupby('stay_id'):
         if stay_id in cohort_dict:
-            intime = cohort_dict[stay_id]['intime']
-            window_end = intime + pd.Timedelta(hours=window_hours)
-            
-            # Filter by expanded time window
-            valid_heights = group[(group['charttime'] >= intime) & 
-                                 (group['charttime'] <= window_end)]
-            
+            # Rows are already eligible; take the earliest eligible height
+            valid_heights = group
+
             if not valid_heights.empty:
                 first_ht = valid_heights.iloc[0]
                 # Convert different height units to cm
@@ -388,12 +440,8 @@ def calculate_bmi(cohort, chart_data):
     
     for stay_id, group in weight_data.groupby('stay_id'):
         if stay_id in cohort_dict:
-            intime = cohort_dict[stay_id]['intime']
-            window_end = intime + pd.Timedelta(hours=window_hours)
-            
-            valid_weights = group[(group['charttime'] >= intime) & 
-                                 (group['charttime'] <= window_end)]
-            
+            valid_weights = group
+
             if not valid_weights.empty:
                 first_wt = valid_weights.iloc[0]
                 # Convert to kg if needed

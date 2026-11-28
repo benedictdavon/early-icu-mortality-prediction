@@ -7,7 +7,11 @@ observation_window:
   start: icu_admission
   end_hours: 6
   inclusive_end: true
-  rule: include events with timestamp >= intime and <= intime + 6 hours
+  # Pre-ICU lookback in hours, shared by every tabular extractor. 0 keeps the
+  # corrected benchmark comparable with the six-hour temporal tensor. The
+  # value used is written to observation_rules.json in the output directory.
+  lookback_hours: 0
+  rule: include events with intime - lookback_hours <= charttime <= intime + 6 hours, and for labs and chartevents storetime present and <= intime + 6 hours (see src/feature_extraction/observation_eligibility.py)
 
 long_event_inputs:
   required_columns:

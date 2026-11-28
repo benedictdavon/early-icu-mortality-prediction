@@ -19,6 +19,14 @@ except ImportError:
     SMOTE = None
 
 from data.schema import assert_no_leakage_columns, build_feature_matrix
+from data.split_manifest import (
+    apply_split_manifest,
+    load_split_manifest,
+    split_provenance,
+    warn_if_all_rows_csv,
+    warn_without_split_manifest,
+)
+from preprocessing.train_only import TrainOnlyFeaturePipeline
 from data.splitting import make_train_valid_test_split
 from evaluation.metrics import binary_classification_metrics
 from evaluation.plots import (
@@ -70,11 +78,18 @@ class ICUMortalityBaseModel:
         if not os.path.exists(self.output_dir):
             os.makedirs(self.output_dir)
     
-    def load_data(self, data_path):
-        """Load preprocessed data with train/validation/test split"""
+    def load_data(self, data_path, split_manifest=None, feature_selection="none", max_features=None):
+        """Load preprocessed data with train/validation/test split.
+
+        `split_manifest` is an optional path to a shared split manifest. When it is
+        given, the split comes from the manifest by stay_id. `feature_selection`
+        ("none", "xgboost" or "logistic") runs supervised selection on training rows
+        only, keeping at most `max_features` numeric columns.
+        """
         print(f"Loading data from {data_path}")
         data = pd.read_csv(data_path)
-        
+        warn_if_all_rows_csv(data.columns, "XGBoost", data_path)
+
         # Check if mortality column exists
         if 'mortality' not in data.columns:
             raise ValueError("Dataset must contain 'mortality' column as target variable")
@@ -95,14 +110,45 @@ class ICUMortalityBaseModel:
                 "Dropped non-feature/leakage-guard columns:",
                 dropped_feature_columns,
             )
-        
+
+        # Split before any column-level fit so category levels come from training rows.
+        manifest_metadata = None
+        if split_manifest is not None:
+            manifest, manifest_metadata = load_split_manifest(split_manifest)
+            split_indices = apply_split_manifest(data, manifest)
+        else:
+            warn_without_split_manifest("XGBoost")
+            split_indices = make_train_valid_test_split(
+                y,
+                patient_ids=patient_ids,
+                test_size=0.20,
+                valid_size=0.20,
+                stratify=True,
+                group_by_patient=patient_ids is not None,
+                random_state=42,
+            )
+        self.split_indices = split_indices
+        self.split_provenance = split_provenance(
+            split_indices,
+            y.to_numpy(),
+            source="split_manifest" if split_manifest is not None else "in_run_random_split",
+            random_state=42,
+            manifest_path=split_manifest,
+            metadata=manifest_metadata,
+        )
+        self.test_stay_ids = (
+            data["stay_id"].to_numpy()[split_indices["test"]]
+            if "stay_id" in data.columns
+            else None
+        )
+
         # Detect and handle datetime columns
         datetime_pattern = r'\d{4}-\d{2}-\d{2}.*|.*\d{2}:\d{2}:\d{2}'
         potential_datetime_cols = []
         
         for col in X.columns:
             # Check a sample of non-null values to see if they look like dates
-            sample = X[col].dropna().astype(str).sample(min(5, len(X[col].dropna())))
+            sample = X[col].dropna().astype(str).sample(min(5, len(X[col].dropna())), random_state=0)
             if any(sample.str.match(datetime_pattern)):
                 potential_datetime_cols.append(col)
         
@@ -115,8 +161,8 @@ class ICUMortalityBaseModel:
         categorical_cols = []
         for col in X.columns:
             # Check if column has string values that aren't numbers
-            if X[col].dtype == 'object':
-                sample = X[col].dropna().astype(str).sample(min(5, len(X[col].dropna())))
+            if not pd.api.types.is_numeric_dtype(X[col]):
+                sample = X[col].dropna().astype(str).sample(min(5, len(X[col].dropna())), random_state=0)
                 if any(not val.replace('.', '', 1).isdigit() for val in sample if val):
                     categorical_cols.append(col)
         
@@ -124,7 +170,12 @@ class ICUMortalityBaseModel:
             print(f"Detected categorical columns: {categorical_cols}")
             print("Converting categorical columns to numeric using one-hot encoding")
             
-            # Option 1: One-hot encode categorical columns
+            # Option 1: One-hot encode categorical columns. Levels come from training
+            # rows only; unseen validation/test levels encode as all zeros.
+            for col in categorical_cols:
+                levels = sorted(X.iloc[split_indices['train']][col].dropna().unique())
+                known = X[col].where(X[col].isin(levels))
+                X[col] = pd.Categorical(known, categories=levels)
             X = pd.get_dummies(X, columns=categorical_cols, drop_first=True)
             
             # Option 2: Or drop them if you prefer not to expand dimensions
@@ -140,24 +191,24 @@ class ICUMortalityBaseModel:
         
         assert_no_leakage_columns(X.columns, target_col='mortality')
 
-        split_indices = make_train_valid_test_split(
-            y,
-            patient_ids=patient_ids,
-            test_size=0.20,
-            valid_size=0.20,
-            stratify=True,
-            group_by_patient=patient_ids is not None,
-            random_state=42,
-        )
-        self.split_indices = split_indices
-
         X_train = X.iloc[split_indices['train']]
         X_val = X.iloc[split_indices['validation']]
         X_test = X.iloc[split_indices['test']]
         y_train = y.iloc[split_indices['train']]
         y_val = y.iloc[split_indices['validation']]
         y_test = y.iloc[split_indices['test']]
-        
+
+        # Learned feature steps fit on training rows only (datetime drop, optional
+        # supervised selection with max_features).
+        feature_pipeline = TrainOnlyFeaturePipeline(
+            selection=feature_selection,
+            max_features=max_features,
+        )
+        X_train = feature_pipeline.fit_transform(X_train, y_train.to_numpy())
+        X_val = feature_pipeline.transform(X_val)
+        X_test = feature_pipeline.transform(X_test)
+        self.feature_selection_summary = feature_pipeline.summary()
+
         # Handle missing values
         imputer = _simple_imputer(strategy='median')
         X_train = imputer.fit_transform(X_train)
@@ -171,7 +222,7 @@ class ICUMortalityBaseModel:
         self.y_train = y_train
         self.y_val = y_val
         self.y_test = y_test
-        self.feature_names = X.columns.tolist()
+        self.feature_names = list(feature_pipeline.selected_features_)
         
         print(f"Data loaded successfully with shapes:")
         print(f"  X_train: {self.X_train.shape}")

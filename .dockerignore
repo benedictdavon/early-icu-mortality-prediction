@@ -1,0 +1,44 @@
+# Keep the image small and free of data, outputs and checkpoints. The demo generates its own
+# synthetic data inside the container.
+
+# Generated or restricted data and run outputs. Anchored with / so src/data/ is still copied.
+/data
+/results
+/outputs
+/artifacts
+/models
+/checkpoints
+/figures
+/notebooks
+
+# Checkpoints, model files, binary artifacts and documents that are not needed to run the demo.
+**/checkpoints
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.joblib
+*.npy
+*.npz
+*.parquet
+*.pdf
+*.ipynb
+**/.ipynb_checkpoints
+
+# Local machine config. Paths and credentials stay on the host.
+configs/paths.yaml
+configs/local*.yaml
+configs/*secret*.yaml
+
+# Version control, editor, cache and virtual environment folders.
+.git
+.github
+.vscode
+.idea
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/*.pyc
+.venv
+venv
+env

@@ -24,6 +24,7 @@ from evaluation.ensembles import (
     prediction_matrix,
 )
 from evaluation.metrics import compute_binary_metrics
+from evaluation.selection import rank_candidates, validation_model_order
 from evaluation.thresholds import select_thresholds
 
 DEFAULT_RUN_DIR = ROOT / "results" / "overnight_20260618_111652"
@@ -77,6 +78,7 @@ def _markdown_table(df: pd.DataFrame, columns: list[str], max_rows: int = 20) ->
 
 
 def _test_model_suite(run_dir: Path) -> pd.DataFrame:
+    """Test rows of the suite comparison, ordered by validation rank."""
     table = _read_csv(run_dir / "model_suite" / "model_comparison_table.csv")
     if table.empty:
         return table
@@ -84,7 +86,15 @@ def _test_model_suite(run_dir: Path) -> pd.DataFrame:
         table = table[table["threshold_policy"] == PRIMARY_POLICY]
     if "split" in table.columns:
         table = table[table["split"] == "test"]
-    return table.sort_values(["average_precision", "auc_roc"], ascending=False)
+    results = _read_csv(run_dir / "model_suite" / "model_suite_results.csv")
+    if results.empty:
+        raise ValueError("model_suite_results.csv is needed to rank models on validation")
+    rank = {name: i for i, name in enumerate(validation_model_order(results, policy=PRIMARY_POLICY))}
+    return (
+        table.assign(_rank=table["model_name"].map(rank))
+        .sort_values("_rank", kind="mergesort")
+        .drop(columns="_rank")
+    )
 
 
 def _legacy_ensemble_row(run_dir: Path) -> pd.DataFrame:
@@ -118,7 +128,8 @@ def _mafnet_rows(run_dir: Path) -> pd.DataFrame:
     table = _read_csv(path)
     if table.empty:
         return table
-    test_rows = table.copy()
+    ranked = rank_candidates(table, name_col="ablation")
+    test_rows = ranked.copy()
     rename_map = {
         "test_auc_roc": "auc_roc",
         "test_average_precision": "average_precision",
@@ -128,7 +139,7 @@ def _mafnet_rows(run_dir: Path) -> pd.DataFrame:
     for column in ["auc_roc", "average_precision", "brier_score"]:
         if column in test_rows.columns:
             test_rows[column] = pd.to_numeric(test_rows[column], errors="coerce")
-    return test_rows.sort_values(["average_precision", "auc_roc"], ascending=False)
+    return test_rows
 
 
 def _primary_row(model_suite: pd.DataFrame, model_name: str) -> pd.Series | None:

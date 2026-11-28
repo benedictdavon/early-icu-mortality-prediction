@@ -73,15 +73,23 @@ def evaluate_fixed_thresholds(
     return records
 
 
-def evaluate_validation_and_test(
+def select_validation_thresholds(y_valid, p_valid) -> dict:
+    """Fit threshold policies from validation labels and probabilities only.
+
+    Takes no test inputs, so the result cannot depend on test labels.
+    """
+    return select_thresholds(y_valid, p_valid)
+
+
+def apply_frozen_thresholds(
     model_name: str,
     y_valid,
     p_valid,
     y_test,
     p_test,
+    thresholds: dict,
 ) -> dict:
-    """Select thresholds on validation and apply them unchanged to test."""
-    thresholds = select_thresholds(y_valid, p_valid)
+    """Apply already-fitted thresholds to validation and test. Nothing is refitted."""
     validation_records = evaluate_fixed_thresholds(
         model_name, "validation", y_valid, p_valid, thresholds
     )
@@ -97,6 +105,18 @@ def evaluate_validation_and_test(
             "test": calibration_summary(y_test, p_test),
         },
     }
+
+
+def evaluate_validation_and_test(
+    model_name: str,
+    y_valid,
+    p_valid,
+    y_test,
+    p_test,
+) -> dict:
+    """Select thresholds on validation and apply them unchanged to test."""
+    thresholds = select_validation_thresholds(y_valid, p_valid)
+    return apply_frozen_thresholds(model_name, y_valid, p_valid, y_test, p_test, thresholds)
 
 
 def results_dataframe(report: dict) -> pd.DataFrame:

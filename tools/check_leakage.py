@@ -57,6 +57,8 @@ def main() -> None:
 
     X = prepare_model_matrix(df.drop("mortality", axis=1))
     y = df["mortality"]
+    # Diagnostic only: this random split is NOT the benchmark split. Benchmark runners
+    # use the shared split manifest from tools/make_split_manifest.py.
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=123, stratify=y
     )

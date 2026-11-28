@@ -48,6 +48,7 @@ def test_15min_temporal_tensor_builder_shapes_and_bins():
         }
     )
 
+    events["event_time"] = events["charttime"]
     bundle = build_15min_temporal_tensors(events, cohort)
 
     assert len(TEMPORAL_CHANNELS) == 43

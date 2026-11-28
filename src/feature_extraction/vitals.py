@@ -3,14 +3,27 @@ import pandas as pd
 import multiprocessing as mp
 from functools import partial
 
-def extract_vital_signs_parallel(cohort, chart_data):
-    """Extract vital sign features using parallel processing."""
+from .observation_eligibility import (
+    classify_observation_events,
+    exclusion_counts,
+    format_exclusion_table,
+    validate_lookback_hours,
+)
+from temperature_units import format_temperature_counts, normalize_temperature_units
+
+def extract_vital_signs_parallel(cohort, chart_data, lookback_hours=0.0):
+    """Extract vital sign features using parallel processing.
+
+    Vitals follow the shared observation rules: charttime within the window and a
+    storetime (chartevents) no later than the cutoff. They are placed at charttime.
+    """
+    lookback_hours = validate_lookback_hours(lookback_hours)
     # Define vital sign item IDs
     vital_items = {
         'heart_rate': [220045],   # Heart Rate
         'resp_rate': [220210],    # Respiratory Rate
         'map': [220052],          # Mean Arterial Pressure
-        'temp': [223761, 223762], # Temperature in C and F
+        'temp': [223761, 223762], # Temperature: 223761 is F, 223762 is C (converted to C below)
         'sbp': [220179],          # Systolic BP
         'dbp': [220180],          # Diastolic BP
         'spo2': [220277]          # SpO2
@@ -22,8 +35,25 @@ def extract_vital_signs_parallel(cohort, chart_data):
     
     # Filter chart data to only include vitals and cohort patients
     all_vital_ids = [id for ids in vital_items.values() for id in ids]
-    vital_data = chart_data[chart_data['itemid'].isin(all_vital_ids) & 
-                            chart_data['stay_id'].isin(stay_ids)]
+    item_to_variable = {itemid: name for name, ids in vital_items.items() for itemid in ids}
+    vital_data = chart_data[chart_data['itemid'].isin(all_vital_ids) &
+                            chart_data['stay_id'].isin(stay_ids)].copy()
+    # Convert temperature to Celsius by item ID before any value is combined
+    vital_data, temperature_counts = normalize_temperature_units(vital_data)
+    print(format_temperature_counts(temperature_counts))
+    vital_data['variable'] = vital_data['itemid'].map(item_to_variable)
+
+    # Apply the observation rules: window and storetime availability
+    classified = classify_observation_events(
+        vital_data,
+        cohort,
+        key_col='stay_id',
+        source='chart',
+        lookback_hours=lookback_hours,
+    )
+    for line in format_exclusion_table(exclusion_counts(classified, by='variable')):
+        print(f"Vital exclusions {line}")
+    vital_data = classified[classified['exclusion_reason'].isna()]
     print(f"Filtered to {len(vital_data)} vital sign records")
     
     # Split the patients into batches for parallel processing
@@ -37,7 +67,14 @@ def extract_vital_signs_parallel(cohort, chart_data):
     with mp.Pool(num_cores) as pool:
         for vital_name, itemids in vital_items.items():
             print(f"Processing {vital_name}...")
-            vital_func = partial(process_vital_batch, vital_name, itemids, vital_data, cohort_dict=cohort_dict)
+            vital_func = partial(
+                process_vital_batch,
+                vital_name,
+                itemids,
+                vital_data,
+                cohort_dict=cohort_dict,
+                lookback_hours=lookback_hours,
+            )
             vital_results = pool.map(vital_func, patient_batches)
             
             # Combine results
@@ -53,8 +90,12 @@ def extract_vital_signs_parallel(cohort, chart_data):
     return merged_df
 
 
-def process_vital_batch(vital_name, itemids, vital_data, patient_batch, cohort_dict):
-    """Process a batch of patients for one vital sign with time-weighted averaging."""
+def process_vital_batch(vital_name, itemids, vital_data, patient_batch, cohort_dict, lookback_hours=0.0):
+    """Process a batch of patients for one vital sign with time-weighted averaging.
+
+    The charttime window is repeated here as a safeguard; the lower bound uses the
+    same lookback as the shared observation rules.
+    """
     # Initialize storage for aggregated values
     result_data = {
         f"{vital_name}_mean": [],  # Will use time-weighted average
@@ -71,11 +112,12 @@ def process_vital_batch(vital_name, itemids, vital_data, patient_batch, cohort_d
         if stay_id in cohort_dict:
             intime = cohort_dict[stay_id]["intime"]
             window_end = cohort_dict[stay_id]["window_end"]
+            lower = intime - pd.Timedelta(hours=lookback_hours)
 
             # Get vital measurements within time window
             pt_vitals = this_vital_data[
                 (this_vital_data["stay_id"] == stay_id)
-                & (this_vital_data["charttime"] >= intime)
+                & (this_vital_data["charttime"] >= lower)
                 & (this_vital_data["charttime"] <= window_end)
             ]
 

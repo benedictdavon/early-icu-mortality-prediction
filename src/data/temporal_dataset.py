@@ -9,30 +9,7 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from data.schema import build_feature_matrix
-
-
-DEFAULT_STATIC_FEATURE_CANDIDATES = (
-    "age",
-    "age_very_elderly",
-    "very_elderly_flag",
-    "gender_numeric",
-    "gender_f",
-    "gender_m",
-    "bmi",
-    "prev_dx_count_total",
-    "prior_diagnosis_count",
-    "prev_dx_respiratory_count",
-    "respiratory_diagnosis_count",
-    "prev_dx_circulatory_count",
-    "circulatory_diagnosis_count",
-    "prev_dx_nervous_sensory_count",
-    "nervous_sensory_diagnosis_count",
-    "has_metastatic_cancer",
-    "metastatic_cancer_flag",
-    "has_prior_diagnoses",
-    "has_prior_diagnoses_flag",
-)
+from data.branch_features import DEFAULT_STATIC_FEATURE_CANDIDATES, resolve_branch_features
 
 
 @dataclass(frozen=True)
@@ -59,7 +36,11 @@ def build_static_aggregate_matrices(
     id_col: str = "stay_id",
     target_col: str = "mortality",
 ) -> MAFNetFeatureMatrices:
-    """Align processed features to temporal stay order and split branch inputs."""
+    """Align processed features to temporal stay order and split branch inputs.
+
+    Branch membership comes from `resolve_branch_features`, the same rule the
+    MAFNet trainer uses. Non-numeric static inputs are one-hot encoded here.
+    """
     if id_col not in feature_frame.columns:
         raise ValueError(f"feature_frame must contain `{id_col}` for temporal alignment")
     if target_col not in feature_frame.columns:
@@ -71,18 +52,24 @@ def build_static_aggregate_matrices(
         raise ValueError(f"feature_frame is missing {len(missing_ids)} stay ids")
 
     aligned = indexed.loc[list(stay_ids)].reset_index()
-    safe_features, _ = build_feature_matrix(aligned, target_col=target_col)
-    safe_features = pd.get_dummies(safe_features, drop_first=False)
-
     requested_static = list(static_columns or DEFAULT_STATIC_FEATURE_CANDIDATES)
-    available_static = [col for col in requested_static if col in safe_features.columns]
-    aggregate_columns = [col for col in safe_features.columns if col not in available_static]
+    available_static, aggregate_columns, _ = resolve_branch_features(
+        aligned,
+        static_candidates=requested_static,
+        target_col=target_col,
+    )
+    static_frame = aligned[available_static]
+    categorical_static = [
+        col for col in available_static if not pd.api.types.is_numeric_dtype(static_frame[col])
+    ]
+    if categorical_static:
+        static_frame = pd.get_dummies(static_frame, columns=categorical_static, drop_first=False)
 
     return MAFNetFeatureMatrices(
-        x_static=safe_features[available_static].to_numpy(dtype=np.float32),
-        x_aggregate=safe_features[aggregate_columns].to_numpy(dtype=np.float32),
+        x_static=static_frame.to_numpy(dtype=np.float32),
+        x_aggregate=aligned[aggregate_columns].to_numpy(dtype=np.float32),
         y=aligned[target_col].to_numpy(dtype=np.float32),
-        static_columns=available_static,
+        static_columns=list(static_frame.columns),
         aggregate_columns=aggregate_columns,
     )
 

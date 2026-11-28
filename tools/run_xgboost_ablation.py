@@ -19,7 +19,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from data.split_manifest import save_test_stay_ids
 from evaluation.reporting import results_dataframe
+from preprocessing.train_only import SELECTION_METHODS
 
 
 def parse_args():
@@ -64,6 +66,23 @@ def parse_args():
         default=30,
         help="Early stopping rounds using validation split only",
     )
+    parser.add_argument(
+        "--split-manifest",
+        default=None,
+        help="Split manifest CSV from tools/make_split_manifest.py (recommended)",
+    )
+    parser.add_argument(
+        "--feature-selection",
+        choices=list(SELECTION_METHODS),
+        default="none",
+        help="Supervised feature selection fit on training rows only, for each input set",
+    )
+    parser.add_argument(
+        "--max-features",
+        type=int,
+        default=None,
+        help="Numeric feature budget for --feature-selection (required when it is not none)",
+    )
     return parser.parse_args()
 
 
@@ -96,14 +115,28 @@ def run_single_ablation(
     output_dir: Path,
     params: dict,
     early_stopping_rounds: int,
+    split_manifest=None,
+    feature_selection: str = "none",
+    max_features: int | None = None,
 ) -> tuple[dict, pd.DataFrame]:
     from models.xgboost import ICUMortalityXGBoost
 
     model_output_dir = output_dir / ablation_name
     model = ICUMortalityXGBoost(output_dir=str(model_output_dir), gpu_device=params["device"])
-    model.load_data(str(data_path))
+    model.load_data(
+        str(data_path),
+        split_manifest=split_manifest,
+        feature_selection=feature_selection,
+        max_features=max_features,
+    )
     model.train(params=params, early_stopping_rounds=early_stopping_rounds)
     report = model.evaluate_threshold_policies()
+    test_stay_record = None
+    if split_manifest is not None and model.test_stay_ids is not None:
+        test_stay_record = save_test_stay_ids(
+            model.test_stay_ids,
+            Path(model.output_dir) / "test_stay_ids.csv",
+        )
 
     result_df = results_dataframe(report)
     result_df.insert(0, "ablation_name", ablation_name)
@@ -120,6 +153,9 @@ def run_single_ablation(
         "validation_rows": int(len(model.y_val)),
         "test_rows": int(len(model.y_test)),
         "threshold_report": str(Path(model.output_dir) / "threshold_policy_report.json"),
+        "split": model.split_provenance,
+        "feature_selection": model.feature_selection_summary,
+        "test_stay_ids": test_stay_record,
     }
     return run_metadata, result_df
 
@@ -132,6 +168,8 @@ def main(args=None):
 
     _require_file(baseline_path)
     _require_file(expanded_path)
+    if args.feature_selection != "none" and args.max_features is None:
+        raise ValueError("--feature-selection needs --max-features")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     params = _xgboost_params(args)
@@ -149,6 +187,9 @@ def main(args=None):
             output_dir=output_dir,
             params=params,
             early_stopping_rounds=args.early_stopping_rounds,
+            split_manifest=args.split_manifest,
+            feature_selection=args.feature_selection,
+            max_features=args.max_features,
         )
         metadata.append(run_metadata)
         result_tables.append(result_df)

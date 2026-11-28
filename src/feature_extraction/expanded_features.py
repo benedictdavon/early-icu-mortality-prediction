@@ -18,6 +18,14 @@ from features import (
     validate_feature_provenance,
 )
 
+from .observation_eligibility import (
+    classify_observation_events,
+    exclusion_counts,
+    format_exclusion_table,
+    validate_lookback_hours,
+)
+from temperature_units import format_temperature_counts, normalize_temperature_units
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EXPANDED_FEATURE_CONFIG = PROJECT_ROOT / "configs" / "features_expanded.yaml"
@@ -91,29 +99,44 @@ def _flatten_item_map(item_map: dict[str, list[int]]) -> dict[int, str]:
 def _vital_events_from_chart_data(
     chart_data: pd.DataFrame,
     cohort: pd.DataFrame,
+    lookback_hours: float = 0.0,
 ) -> pd.DataFrame:
     item_to_variable = _flatten_item_map(VITAL_ITEMIDS)
-    required_cols = {"stay_id", "charttime", "itemid", "valuenum"}
+    required_cols = {"stay_id", "charttime", "storetime", "itemid", "valuenum"}
     missing_cols = required_cols - set(chart_data.columns)
     if missing_cols:
         raise ValueError(f"chart_data missing columns: {sorted(missing_cols)}")
 
-    stay_ids = set(cohort["stay_id"])
     events = chart_data[
-        chart_data["stay_id"].isin(stay_ids)
-        & chart_data["itemid"].isin(item_to_variable)
-    ][["stay_id", "charttime", "itemid", "valuenum"]].copy()
+        chart_data["itemid"].isin(item_to_variable)
+    ][["stay_id", "charttime", "storetime", "itemid", "valuenum"]].copy()
 
-    events = events.dropna(subset=["stay_id", "charttime", "itemid", "valuenum"])
+    events = events.dropna(subset=["stay_id", "itemid", "valuenum"])
     events["itemid"] = events["itemid"].astype(int)
+    # Convert temperature to Celsius by item ID before variable mapping
+    events, temperature_counts = normalize_temperature_units(events)
+    print(format_temperature_counts(temperature_counts))
     events["variable"] = events["itemid"].map(item_to_variable)
-    events["source"] = "vital"
-    return events[["stay_id", "charttime", "variable", "source", "valuenum"]]
+
+    # Shared observation rules: window, storetime availability, cohort stays only
+    classified = classify_observation_events(
+        events,
+        cohort,
+        key_col="stay_id",
+        source="chart",
+        lookback_hours=lookback_hours,
+    )
+    for line in format_exclusion_table(exclusion_counts(classified, by="variable")):
+        print(f"Expanded vital exclusions {line}")
+    eligible = classified[classified["exclusion_reason"].isna()].copy()
+    eligible["source"] = "vital"
+    return eligible[["stay_id", "charttime", "variable", "source", "valuenum"]]
 
 
 def _lab_events_from_hospital_path(
     cohort: pd.DataFrame,
     hospital_path: str,
+    lookback_hours: float = 0.0,
 ) -> pd.DataFrame:
     item_to_variable = _flatten_item_map(LAB_ITEMIDS)
     lab_path = os.path.join(hospital_path, "_labevents.csv")
@@ -122,9 +145,9 @@ def _lab_events_from_hospital_path(
 
     labs = pd.read_csv(
         lab_path,
-        usecols=["subject_id", "charttime", "itemid", "valuenum"],
+        usecols=["subject_id", "hadm_id", "charttime", "storetime", "itemid", "valuenum"],
     )
-    labs = labs.dropna(subset=["subject_id", "charttime", "itemid", "valuenum"])
+    labs = labs.dropna(subset=["subject_id", "itemid", "valuenum"])
     labs["itemid"] = labs["itemid"].astype(int)
 
     subject_ids = set(cohort["subject_id"])
@@ -137,21 +160,38 @@ def _lab_events_from_hospital_path(
             columns=["stay_id", "charttime", "variable", "source", "valuenum"]
         )
 
-    stay_lookup = cohort[["subject_id", "stay_id"]].drop_duplicates()
-    events = labs.merge(stay_lookup, on="subject_id", how="inner")
-    events["variable"] = events["itemid"].map(item_to_variable)
-    events["source"] = "lab"
-    return events[["stay_id", "charttime", "variable", "source", "valuenum"]]
+    labs["variable"] = labs["itemid"].map(item_to_variable)
+    # Shared observation rules: window, storetime availability, admission key.
+    # Eligible labs are placed at storetime, so charttime holds availability_time.
+    classified = classify_observation_events(
+        labs,
+        cohort,
+        key_col="subject_id",
+        source="lab",
+        lookback_hours=lookback_hours,
+    )
+    for line in format_exclusion_table(exclusion_counts(classified, by="variable")):
+        print(f"Expanded lab exclusions {line}")
+    eligible = classified[classified["exclusion_reason"].isna()].copy()
+    eligible["charttime"] = eligible["availability_time"]
+    eligible["source"] = "lab"
+    return eligible[["stay_id", "charttime", "variable", "source", "valuenum"]]
 
 
 def build_expanded_long_events(
     cohort: pd.DataFrame,
     chart_data: pd.DataFrame,
     hospital_path: str,
+    lookback_hours: float = 0.0,
 ) -> pd.DataFrame:
-    """Build long-form vital/lab events for expanded first-window features."""
-    vital_events = _vital_events_from_chart_data(chart_data, cohort)
-    lab_events = _lab_events_from_hospital_path(cohort, hospital_path)
+    """Build long-form vital/lab events for expanded first-window features.
+
+    Only events that pass the shared observation rules are returned. Lab events
+    are placed at storetime, so their ``charttime`` column holds the availability
+    time. Charted events keep their charttime.
+    """
+    vital_events = _vital_events_from_chart_data(chart_data, cohort, lookback_hours)
+    lab_events = _lab_events_from_hospital_path(cohort, hospital_path, lookback_hours)
     events = pd.concat([vital_events, lab_events], ignore_index=True)
     if events.empty:
         return events
@@ -174,10 +214,24 @@ def extract_expanded_event_features(
     chart_data: pd.DataFrame,
     hospital_path: str,
     config: dict | None = None,
+    lookback_hours: float = 0.0,
 ) -> pd.DataFrame:
-    """Extract opt-in event-derived first-6-hour features."""
+    """Extract opt-in event-derived first-6-hour features.
+
+    The downstream builders in ``features`` drop events before ICU admission, so
+    a non-zero lookback cannot be applied here yet. It is rejected rather than
+    silently ignored.
+    """
+    lookback_hours = validate_lookback_hours(lookback_hours)
+    if lookback_hours > 0:
+        raise ValueError(
+            "expanded event features do not support lookback_hours > 0 yet; "
+            "the downstream builders in features/ still start at ICU admission"
+        )
     result = cohort[["stay_id"]].drop_duplicates().copy()
-    events = build_expanded_long_events(cohort, chart_data, hospital_path)
+    events = build_expanded_long_events(
+        cohort, chart_data, hospital_path, lookback_hours=lookback_hours
+    )
     if events.empty:
         return result
 

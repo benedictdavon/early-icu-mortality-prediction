@@ -1,0 +1,28 @@
+# Exact versions for the synthetic CPU demo, the Docker image and CI. These are the versions the
+# test suite and `python -m pipeline run --profile demo` were run with (CPython 3.11, x86-64).
+# Python 3.11 or newer is required (pandas 3.x).
+#
+# Install the CPU build of torch first, so pip does not pull the CUDA wheels. PyPI stays available
+# for the other dependencies:
+#
+#   pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch==2.15.0+cpu
+#   pip install -r requirements-demo.txt
+#
+# requirements.txt keeps version ranges for the full (GPU) environment.
+
+torch==2.15.0
+lightgbm==4.7.0
+xgboost==3.2.0
+pandas==3.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
+matplotlib==3.11.2
+seaborn==0.13.2
+scipy==1.17.1
+joblib==1.6.0
+shap==0.51.0
+tqdm==4.70.1
+PyYAML==6.0.4
+charset-normalizer==3.5.3
+pytest==9.2.0

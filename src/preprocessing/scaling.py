@@ -5,6 +5,9 @@ from sklearn.preprocessing import RobustScaler
 
 DEFAULT_EXCLUDED_COLUMNS = {"subject_id", "hadm_id", "stay_id", "mortality", "target", "label"}
 
+# Binary 0/1 flags whose names do not follow the has_/_flag/_missing conventions.
+BINARY_FLAG_COLUMNS = {"prior_metastatic_cancer"}
+
 
 def _excluded_columns(excluded_cols=None) -> set:
     return DEFAULT_EXCLUDED_COLUMNS | set(excluded_cols or [])
@@ -21,7 +24,8 @@ def verify_feature_scaling(df, excluded_cols=None):
                    if not (col in excluded_cols or 
                           col.endswith('_missing') or 
                           col.endswith('_flag') or
-                          col.startswith('has_'))]
+                          col.startswith('has_') or
+                          col in BINARY_FLAG_COLUMNS)]
     
     # Check scale of features
     scale_issues = []
@@ -60,6 +64,7 @@ def standardize_features(df, excluded_cols=None):
     # Identify numeric features to standardize (exclude binary/categorical)
     numeric_features = [col for col in processed_df.select_dtypes(include=[np.number]).columns 
                       if not (col.startswith('has_') or col.endswith('_missing') or
+                             col in BINARY_FLAG_COLUMNS or
                              col in excluded_cols or
                              col in ['gender_numeric', 'sirs_criteria_count'])]
     

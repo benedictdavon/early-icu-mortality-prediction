@@ -3,6 +3,8 @@ numpy
 scikit-learn
 imbalanced-learn
 xgboost
+lightgbm>=4.5
+torch>=2.5
 matplotlib
 seaborn
 scipy
@@ -11,3 +13,5 @@ shap
 tqdm
 pyyaml
 charset_normalizer
+# torch is needed by the MAFNet entry points. On a CPU-only machine, install the CPU build first
+# (see requirements-demo.txt) so pip does not pull the CUDA wheels.

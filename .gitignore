@@ -19,6 +19,8 @@ __MACOSX/
 *.zip
 *.mat
 data/
+# Source package under src/data, not a data directory.
+!src/data/
 results/
 figures/
 artifacts/
@@ -28,6 +30,8 @@ outputs/
 predictions/
 *prediction*
 *predictions*
+# Source module, not a prediction artifact.
+!src/feature_extraction/prediction_time.py
 configs/paths.yaml
 configs/local*.yaml
 configs/*secret*.yaml

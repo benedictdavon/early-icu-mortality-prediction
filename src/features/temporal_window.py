@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from observation_constants import OBSERVATION_HOURS
+
 
 def filter_events_to_observation_window(
     events: pd.DataFrame,
@@ -12,7 +14,7 @@ def filter_events_to_observation_window(
     id_col: str,
     event_time_col: str,
     intime_col: str = "intime",
-    window_hours: float = 6.0,
+    window_hours: float = OBSERVATION_HOURS,
 ) -> pd.DataFrame:
     """Return events occurring from ICU admission through the window end.
 

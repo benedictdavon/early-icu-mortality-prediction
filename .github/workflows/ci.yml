@@ -1,0 +1,57 @@
+# CI runs the test suite, then the synthetic CPU demo. It uses no secrets and no real data. The
+# demo tree is generated in the workflow from a seed (tools/make_synthetic_mimic.py).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-demo.txt
+
+      - name: Install CPU torch and the pinned demo dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --timeout 300 --retries 10 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch==2.15.0+cpu
+          python -m pip install --timeout 300 --retries 10 -r requirements-demo.txt
+
+      - name: Run the test suite
+        run: python -m pytest -q -p no:cacheprovider
+
+      - name: Generate the synthetic MIMIC-shaped tree
+        run: python tools/make_synthetic_mimic.py --out data/demo
+
+      - name: Run the demo profile
+        run: python -m pipeline run --profile demo --run-dir results/demo_run
+
+      - name: Upload the demo report, stage records and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-report-and-logs
+          if-no-files-found: warn
+          path: |
+            results/demo_run/corrected_benchmark/benchmark_report.md
+            results/demo_run/corrected_benchmark/benchmark_report.csv
+            results/demo_run/corrected_benchmark/benchmark_report.json
+            results/demo_run/final_summary.md
+            results/demo_run/overnight_manifest.json
+            results/demo_run/pipeline_run.json
+            results/demo_run/all_training_results.csv
+            results/demo_run/logs/
+            results/demo_run/stage_records/
