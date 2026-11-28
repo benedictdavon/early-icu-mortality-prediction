@@ -1,10 +1,10 @@
-# ICU 6-Hour Mortality Prediction: Full Improvement Strategy
+# Experiment plan for six-hour ICU mortality prediction
 
 **Project context**
 
-This project predicts binary in-hospital mortality using patient information available during the first 6 hours after ICU admission. It is a retrospective academic and portfolio ML project, not a clinical deployment system.
+This plan records the experiments proposed after the original course study. Completed six-hour results and the remaining data requirements are in the [cohort and medication report](cohort_admission_reason.md).
 
-Current historical baseline:
+Original course baseline
 
 | Model | AUC-ROC | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|
@@ -13,7 +13,7 @@ Current historical baseline:
 | XGBoost single | 0.8426 | 0.8095 | 0.5370 | 0.6275 | 0.5787 |
 | XGBoost ensemble | 0.8465 | 0.8298 | 0.6419 | 0.4164 | 0.5052 |
 
-Important caveat: threshold-specific historical numbers should be treated as historical until the leakage-fixed pipeline is rerun. Threshold selection must use validation data only.
+The table uses the original cohort. The corrected cohort has different outcomes and eligibility rules. Choose thresholds using validation patients.
 
 Public repository rule:
 
@@ -25,33 +25,11 @@ Public repository rule:
 
 ---
 
-## Strategic objective
+## Study objectives
 
-The project should become a strong applied AI/ML portfolio project by demonstrating:
+Compare boosted trees and temporal models on the same patients. Measure discrimination using positive-class AP and AUROC, calibration using the Brier score, and sensitivity and precision at validation-selected thresholds. Record when each feature became available and which patients contributed to each estimate.
 
-1. temporally constrained clinical feature engineering;
-2. leakage-safe machine learning;
-3. strong tabular baselines;
-4. one custom missingness-aware temporal model;
-5. calibrated risk prediction;
-6. threshold-policy analysis;
-7. subgroup and robustness evaluation;
-8. honest limitations and non-deployment framing.
-
-The target is not merely to increase AUC. A more credible target is:
-
-```text
-Improve discrimination where possible.
-Improve PR-AUC and high-sensitivity operating points.
-Improve probability calibration.
-Add defensible leakage tests.
-Add a custom model with clear clinical/time-series motivation.
-Create portfolio-grade documentation and reports.
-```
-
----
-
-# 1. Fix the metric and threshold story
+# 1. Define metrics and thresholds
 
 ## Problem
 
@@ -82,7 +60,7 @@ Add these metrics to every model report:
 | Brier score | yes | Probability quality. |
 | Calibration intercept | yes | Whether risks are systematically too high or low. |
 | Calibration slope | yes | Whether risks are too extreme or underconfident. |
-| Expected calibration error | yes | Portfolio-friendly calibration summary. |
+| Expected calibration error | yes | Average gap between predicted risk and observed event rate across probability bins. |
 | Accuracy | yes | Historical comparability only. |
 | Precision | yes | Alert burden. |
 | Recall / sensitivity | yes | Missed mortality cases. |
@@ -318,7 +296,7 @@ hepatic_coag_dysfunction_proxy =
 
 ## Problem
 
-XGBoost is strong, but a portfolio project should compare several credible tabular learners under the same split, preprocessing rules, and threshold protocol.
+Compare tabular models on identical patient partitions using the same preprocessing and threshold-selection rules.
 
 ## Required models
 
@@ -462,7 +440,7 @@ Never train the meta-learner on predictions from models fitted on the same rows.
 
 ## Problem
 
-Deep learning on tabular data does not automatically beat gradient-boosted trees. But a strong portfolio project benefits from a fair comparison to modern tabular DL.
+Use the strongest boosted-tree model as the comparator for tabular neural networks.
 
 ## Required experiments
 
@@ -494,7 +472,7 @@ Run these only after the baseline and stronger GBDT models are stable:
 
 - At least one modern tabular DL model is compared fairly.
 - The README explains that tabular DL was tested but not assumed to dominate.
-- If a DL model underperforms, document this honestly.
+- Report neural-network scores alongside the boosted-tree baseline.
 
 ---
 
@@ -673,7 +651,7 @@ sqrt(13391 / 3531) ≈ 1.95
 
 ## Problem
 
-Clinical ML portfolios are often weakened by unclear feature provenance and leakage risk. This project should explicitly prove that features are available within the first 6 hours and that test data is not used during fitting, preprocessing, calibration, or threshold selection.
+Document the observation and availability timestamp for each feature. Reserve the test partition before fitting preprocessing, models, calibration or thresholds.
 
 ## Required feature dictionary
 
@@ -815,7 +793,7 @@ performance under temporal split if available
 ## Acceptance criteria
 
 - Report includes subgroup sizes so small groups are not overinterpreted.
-- Results are documented honestly, including weak subgroups.
+- Report sample size, event count and performance for each subgroup.
 
 ---
 
@@ -840,7 +818,7 @@ Recommended:
 Locked held-out test set for final reporting.
 ```
 
-Strong portfolio version:
+Repeated evaluation:
 
 ```text
 Temporal split:
@@ -889,7 +867,7 @@ eICU validation if access, feature alignment, and data-use rules allow it.
 
 ## Problem
 
-To look like a serious research/portfolio project, the repo needs more than code and metrics.
+Publish the cohort definition, feature sources, split policy and aggregate results.
 
 ## Required docs
 
@@ -1078,7 +1056,7 @@ Final model has the best validation performance and clean final test report.
 Goal:
 
 ```text
-Produce portfolio-grade clinical ML documentation.
+Document subgroup counts, calibration measures and known sources of bias.
 ```
 
 Outputs:
@@ -1093,22 +1071,5 @@ leakage_checklist.md
 Success:
 
 ```text
-The repository reads as a rigorous applied ML project, not a notebook-only experiment.
-```
-
----
-
-# Expected final positioning
-
-Use this project title:
-
-```text
-Early ICU Mortality Prediction from First-6-Hour EHR Data:
-Leakage-Controlled Feature Engineering, Calibrated Risk Modeling, and Missingness-Aware Temporal Fusion
-```
-
-Use this portfolio summary:
-
-```text
-This project builds a retrospective early ICU mortality prediction pipeline using only information available in the first 6 hours after ICU admission. It compares interpretable baselines, gradient-boosted trees, stacked ensembles, and a custom missingness-aware temporal fusion model. The project emphasizes leakage prevention, calibration, threshold-policy analysis, feature provenance, subgroup robustness, and honest non-deployment limitations.
+A reader can trace each reported metric to an input cohort, a split and a reproducible command.
 ```

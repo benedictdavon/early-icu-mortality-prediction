@@ -1,8 +1,6 @@
 # ICU Mortality Project: Implementation Roadmap and Coding Checklist
 
-This file converts the improvement strategy into an implementation plan for a coding agent.
-
-The coding agent should treat this as the working roadmap. Do not implement roadmap sections out of order unless a prerequisite is already complete.
+This checklist records work on the original course pipeline. The [six-hour experiment report](cohort_admission_reason.md) documents the corrected cohort and subsequent experiments.
 
 ---
 
@@ -805,7 +803,7 @@ tests/test_subgroups.py
 
 ---
 
-# Final documentation and portfolio polish
+# Course documentation and results
 
 ## Goal
 
@@ -829,7 +827,7 @@ reports/final_plots/
 ## README structure
 
 - [x] Project summary.
-- [x] Problem framing.
+- [x] Prediction time, patient population and mortality outcome.
 - [x] Data privacy note.
 - [x] Cohort definition.
 - [x] First-6-hour observation window.
@@ -861,7 +859,7 @@ reports/final_plots/
 - Final public repo contains only safe artifacts.
 - Documentation explains the project clearly.
 - Results are not overclaimed.
-- The project reads as an applied clinical ML engineering project.
+- Each reported experiment identifies its cohort, feature set and evaluation partition.
 
 ---
 

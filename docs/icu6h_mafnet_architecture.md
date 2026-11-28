@@ -1359,31 +1359,6 @@ maximize validation average precision
 
 ---
 
-# 17. Expected result interpretation
+# 17. Interpreting the temporal model
 
-Good result:
-
-```text
-MAFNet AUC: 0.835-0.850
-MAFNet AP: competitive with XGBoost
-Better recall at high-sensitivity threshold
-Ablations show decay/missingness/temporal branch contributes signal
-```
-
-Strong result:
-
-```text
-MAFNet AUC: 0.850+
-MAFNet improves AP or high-sensitivity threshold performance
-MAFNet + XGBoost ensemble improves over both single models
-```
-
-Portfolio-winning result:
-
-```text
-XGBoost or LightGBM remains best single model,
-but MAFNet captures complementary temporal signal,
-and the calibrated ensemble is the best final model.
-```
-
-This is credible because boosted trees are very strong on engineered tabular ICU features. The custom model does not need to dominate to be valuable.
+Compare MAFNet with the tree baseline on the same patients using AP, AUROC and recall at the prespecified threshold. To test whether the temporal predictions contribute to the ensemble, compare paired predictions with and without the MAFNet component. The [bedside experiment](bedside_benchmark.md) reports the checkpoint and ensemble comparisons.

@@ -2,7 +2,7 @@
 
 This file lists the main methodological and implementation references behind the improvement plan and ICU6H-MAFNet architecture.
 
-The coding agent does not need to read every source before implementing. Use this file as the reference map for design decisions, documentation, and README citations.
+References are grouped by the modeling or evaluation decision they informed.
 
 ---
 
@@ -473,7 +473,7 @@ https://arxiv.org/pdf/2401.15290
 Why relevant:
 
 ```text
-This benchmark was used as contextual support that boosted trees can be strong for MIMIC-IV mortality prediction tasks. Do not treat its numbers as directly comparable unless cohort definition, prediction horizon, features, and split protocol match your project.
+This benchmark evaluates boosted trees for MIMIC-IV mortality prediction. A direct comparison requires the same cohort, prediction horizon, inputs and patient split.
 ```
 
 Use in project:
