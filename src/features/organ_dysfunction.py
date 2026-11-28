@@ -30,7 +30,7 @@ def _combine_rules(df: pd.DataFrame, rules: list[tuple[str, str, float]]):
 def compute_organ_dysfunction_features(features: pd.DataFrame) -> pd.DataFrame:
     """Add lightweight organ dysfunction proxy flags.
 
-    These are transparent portfolio features, not exact SOFA scores.
+    These proxy features use the measurements available in the course extract.
     """
     df = features.copy()
 
