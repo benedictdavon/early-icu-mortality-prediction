@@ -1,8 +1,6 @@
 # Final Deliverables
 
-This document packages the project for course review. It does not introduce a new
-model family; it turns the cohort, feature, preprocessing, and model-suite work
-into reproducible final deliverables.
+The table maps the original course assignment to its implementation and reports. Later experiments use the [corrected six-hour cohort](cohort_admission_reason.md).
 
 ## Assignment Mapping
 
