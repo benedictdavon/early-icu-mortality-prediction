@@ -19,6 +19,7 @@ __MACOSX/
 *.zip
 *.mat
 data/
+!src/data/
 results/
 figures/
 artifacts/
@@ -28,6 +29,7 @@ outputs/
 predictions/
 *prediction*
 *predictions*
+!src/feature_extraction/prediction_time.py
 configs/paths.yaml
 configs/local*.yaml
 configs/*secret*.yaml
