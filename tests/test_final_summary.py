@@ -122,7 +122,7 @@ def test_final_summary_summarizes_aggregate_model_suite_outputs(tmp_path):
     )
 
     assert "Final Deliverable Summary" in report
-    assert "TODO 1" in report
+    assert "Course task 1" in report
     assert "Completed models: 2" in report
     assert "Skipped models: 1" in report
     assert "Best model by validation average precision (AUC-ROC tie-break): `logistic`" in report

@@ -25,28 +25,28 @@ DEFAULT_FEATURE_DICTIONARY = ROOT / "docs" / "feature_dictionary.csv"
 
 ASSIGNMENT_TRACEABILITY = [
     (
-        "TODO 1",
+        "Course task 1",
         "Cohort selection and flow chart",
         "src/cohort_selection.py; report/REPORT.md cohort section",
     ),
     (
-        "TODO 2",
+        "Course task 2",
         "Feature extraction and descriptive analysis",
         "src/extract_features.py; docs/feature_dictionary.csv",
     ),
     (
-        "TODO 3",
+        "Course task 3",
         "Preprocessing strategy explanation",
         "src/data_preprocessing.py; docs/leakage_checklist.md",
     ),
     (
-        "TODO 4",
+        "Course task 4",
         "Model development, architecture, evaluation, and conclusion",
         "src/main.py; src/experiments/run_model_suite.py; report/REPORT.md",
     ),
     (
         "Final deliverable",
-        "Share code, results, TODO descriptions, and conclusion",
+        "Share code, results, course task descriptions, and conclusion",
         "report/FINAL_SUMMARY.md",
     ),
 ]

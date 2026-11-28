@@ -2,7 +2,7 @@
 
 **Project context**
 
-This plan records the experiments proposed after the original course study. Completed six-hour results and the remaining data requirements are in the [cohort and medication report](cohort_admission_reason.md).
+This plan records the experiments proposed after the original course study. Completed six-hour results and the remaining data requirements are in the [cohort and medication report](../cohort_admission_reason.md).
 
 Current results (run `corrected_001`, `python -m pipeline run --profile full`):
 
@@ -29,7 +29,7 @@ Tabular model suite, single seed, validation-selected `balanced_f1` threshold ap
 | LightGBM | 0.7888 | 0.4714 | 0.1398 | 0.4176 | 0.5561 | 0.4770 |
 | Logistic regression | 0.7684 | 0.4355 | 0.1935 | 0.3403 | 0.6997 | 0.4579 |
 
-These results are exploratory: every patient in the cohort has already been seen in a test partition during development, and no independent holdout exists. Full tables are in [`results_summary.md`](results_summary.md).
+These results are exploratory: every patient in the cohort has already been seen in a test partition during development, and no independent holdout exists. Full tables are in [`results_summary.md`](../results_summary.md).
 
 Public repository rule:
 

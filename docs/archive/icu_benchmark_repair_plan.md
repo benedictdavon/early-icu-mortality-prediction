@@ -24,7 +24,7 @@ A review against `a6a0479` confirmed the code defects in sections 1–8. It adde
 - 123 retained stays left the ICU before `intime + 6h`, and 54 of those patients died in hospital.
 - 192 retained stays have an admission `deathtime` before `intime + 6h`. That is about 6% of positives, and for these patients the outcome is effectively observed inside the window. Truncated measurement patterns act as an outcome proxy.
 
-Eligibility also reads `outtime` directly. That is acceptable only in the form "still in the ICU at the prediction time", which is known when the prediction is made. [Cohort selection](../src/cohort_selection.py)
+Eligibility also reads `outtime` directly. That is acceptable only in the form "still in the ICU at the prediction time", which is known when the prediction is made. [Cohort selection](../../src/cohort_selection.py)
 
 **Implementation**
 
@@ -138,7 +138,7 @@ The audit joined every cohort row to its index admission and compared the four l
 
 ### 7b. Make next-bin measurement forecasting causal
 
-**Evidence.** The next-bin head receives states from the unmasked Transformer. In evaluation mode, changing the measurement pattern in bin 2 changed a bin 0 forecast logit by about `0.15` in the synthetic check. The issue is within-window look-ahead in the auxiliary loss. [Transformer output](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/models/mafnet/model.py#L119-L135) · [Forecast input](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/models/mafnet/model.py#L336-L369) · [Losses](../src/training/losses.py)
+**Evidence.** The next-bin head receives states from the unmasked Transformer. In evaluation mode, changing the measurement pattern in bin 2 changed a bin 0 forecast logit by about `0.15` in the synthetic check. The issue is within-window look-ahead in the auxiliary loss. [Transformer output](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/models/mafnet/model.py#L119-L135) · [Forecast input](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/models/mafnet/model.py#L336-L369) · [Losses](../../src/training/losses.py)
 
 **Implementation.** Feed the next-bin head from the pre-Transformer GRU states and keep the target at `mask[:, 1:, :]` in both pretraining and supervised training. Keep full-window attention for the hour-six mortality prediction and keep the masked reconstruction objective on its intended input.
 
@@ -154,7 +154,7 @@ The audit joined every cohort row to its index admission and compared the four l
 
 ## 8. Run and report one corrected benchmark
 
-**Historical reference.** The saved test AP was **0.6289** for LightGBM, **0.5896** for MAFNet temporal + static, and **0.5610** for full MAFNet. The ablation runner sorts by test AP first when it is present. Temporal + static also had the highest validation AP in that run, about **0.5718**. The scores document the old run. Their interpretation is limited by incorrect labels, the feature pipeline defects, and unverified split alignment. [Historical metrics](results_summary.md) · [Ablation ordering](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/experiments/run_mafnet_ablations.py#L133-L141)
+**Historical reference.** The saved test AP was **0.6289** for LightGBM, **0.5896** for MAFNet temporal + static, and **0.5610** for full MAFNet. The ablation runner sorts by test AP first when it is present. Temporal + static also had the highest validation AP in that run, about **0.5718**. The scores document the old run. Their interpretation is limited by incorrect labels, the feature pipeline defects, and unverified split alignment. [Historical metrics](../results_summary.md) · [Ablation ordering](https://github.com/benedictdavon/early-icu-mortality-prediction/blob/a6a0479/src/experiments/run_mafnet_ablations.py#L133-L141)
 
 Run this step once labels, features, split alignment, and synthetic training have passed their checks.
 
@@ -167,7 +167,7 @@ Run this step once labels, features, split alignment, and synthetic training hav
 
 1. Freeze the candidate configurations, seed, common cohort, split manifest, and primary metric before the test run. Rank candidates by validation AP. Fit any calibration and choose any operating thresholds using validation data. Update the ablation runner so test AP cannot determine selection.
 2. Evaluate the frozen candidates once on the shared test partition. Save aligned stay keys, labels, and probabilities privately. Assert a one-to-one match and identical labels before computing any paired comparison.
-3. Report AP as the primary metric, with positive prevalence, AUROC, and Brier score for context. Use the existing paired bootstrap implementation for 95% intervals on **temporal + static minus static-only** and **full minus temporal + static**. Use patient-level resampling if a later cohort includes multiple stays per patient. [Paired bootstrap implementation](../src/evaluation/bootstrap.py)
+3. Report AP as the primary metric, with positive prevalence, AUROC, and Brier score for context. Use the existing paired bootstrap implementation for 95% intervals on **temporal + static minus static-only** and **full minus temporal + static**. Use patient-level resampling if a later cohort includes multiple stays per patient. [Paired bootstrap implementation](../../src/evaluation/bootstrap.py)
 4. Report cohort exclusions, split sizes, preprocessing scope, and the resolved feature dimensions alongside the metrics. **[rev]** Label the corrected results exploratory. Every patient in this cohort has already been seen in a test partition whose scores were inspected during development, so no independent holdout exists. Keep the historical figures identified by their original run.
 6. **[rev] Training-seed variance.** Train each neural configuration (static-only, temporal + static, full MAFNet) with at least three seeds on the fixed manifest, and LightGBM with the same number of seeds where it is stochastic. Report the mean and the range across seeds next to the paired bootstrap intervals. Do not claim a difference between MAFNet variants smaller than the seed-to-seed spread.
 5. If the report keeps the claim that expanded features improve XGBoost, rerun baseline versus expanded XGBoost with the same manifest and train-only selection for each input set. Otherwise retain the original gain as an observation from the historical run.
@@ -204,7 +204,7 @@ Run this step once labels, features, split alignment, and synthetic training hav
 
 ## Evidence locations for a local recheck
 
-The following paths are relative to the original local project checkout that contains the June run. The audit read aggregate counts, run metadata, and checkpoint statistics. Keep the underlying data, checkpoints, manifests, and predictions local, consistent with the [data contract](data_contract.md).
+The following paths are relative to the original local project checkout that contains the June run. The audit read aggregate counts, run metadata, and checkpoint statistics. Keep the underlying data, checkpoints, manifests, and predictions local, consistent with the [data contract](../data_contract.md).
 
 | Evidence | Local artifact or check |
 | --- | --- |
