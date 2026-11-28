@@ -4,37 +4,52 @@ Use this checklist before treating any model result as reportable.
 
 ## Cohort And Time Window
 
-- Use the first ICU stay per patient.
-- Use only data from ICU admission through the first 6 hours for Task 2.
-- Exclude events after the observation window.
-- Exclude patients without the required 6 hours before discharge.
+- Use the first ICU stay per patient, chosen before eligibility filtering.
+- The prediction time is ICU admission plus 6 hours. Keep only stays whose
+  patient is alive and still in the ICU at that time.
+- Use only data available by the prediction time: events charted in the first
+  6 hours, and lab results only once they are stored (`storetime`).
+- Take the label from the index admission's in-hospital death flag, never from
+  a subject-level lookup.
 
 ## Feature Rules
 
 - Do not use `mortality`, death time, discharge disposition, survival duration,
   or other outcome proxies as model features.
 - Do not use `subject_id`, `hadm_id`, or `stay_id` as model features.
+- Do not feed raw timestamps (`intime`, `outtime`, `admittime`, window ends)
+  to any model branch.
+- Build diagnosis history from earlier admissions only, not the index or later
+  admissions.
+- Convert temperatures to one unit (Celsius) before summarizing.
 - Keep feature provenance documented in `docs/feature_dictionary.csv`.
 - Treat missingness indicators as allowed only when they are derived from
   within-window measurement availability.
 
 ## Preprocessing Rules
 
-- Fit imputation, scaling, encoding, and feature selection on training data only
-  when evaluating models.
+- Fit imputation, scaling, encoding, and feature selection on training rows only.
+- Use one shared, patient-grouped split manifest for every model, and check its
+  sha256 before training and evaluation.
 - Preserve the binary target as `0`/`1`; never scale or transform it.
-- Validate categorical handling before sklearn probes or models that require
-  numeric matrices.
 
 ## Evaluation Rules
 
-- Select thresholds on validation probabilities only.
+- Choose early stopping, calibration, thresholds and model selection on
+  validation rows only.
+- Freeze model selection before any test scoring.
 - Apply selected thresholds unchanged to the held-out test split.
-- Save aggregate reports only; do not save row-level predictions.
+- Write aggregate reports only; keep per-stay probabilities local.
 - Treat retrospective performance as experimental, not deployment-ready.
 
 ## Helper Command
 
 ```bash
-python tools/check_leakage.py --data-path data/processed/preprocessed_xgboost_features.csv
+python tools/validate_corrected_inputs.py \
+  --cohort data/processed/final_cohort.csv \
+  --features data/processed/extracted_features.csv \
+  --features data/processed/extracted_features_expanded.csv \
+  --events data/processed/first6h_events.csv \
+  --manifest data/processed/split_manifest.csv \
+  --report results/<run>/corrected_input_validation.json
 ```

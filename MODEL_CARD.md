@@ -3,8 +3,8 @@
 ## Intended Use
 
 This project is a retrospective machine learning study for an academic AI in
-EHR course. It explores whether early ICU measurements from the first 6 hours
-of admission can predict in-hospital mortality.
+EHR course. It explores whether ICU data available by 6 hours after admission
+can predict in-hospital mortality.
 
 ## Not Intended For
 
@@ -18,35 +18,53 @@ clinical safety evaluation.
 The project uses a course-provided subset derived from MIMIC-IV. MIMIC-IV is
 credentialed health data and is not redistributed in this repository.
 
+The latest cohort has 16,651 first ICU stays whose patients were alive and still
+in the ICU at the 6-hour prediction time. In-hospital mortality is 18.18%.
+
 ## Model Families
 
 - Logistic regression
 - Random forest
-- Random forest bagging
+- ExtraTrees
 - XGBoost
-- XGBoost probability-averaging ensemble
+- LightGBM
+- CatBoost and EBM (optional backends)
+- ICU6H-MAFNet, a missingness-aware temporal fusion network, in static-only,
+  temporal+static and full variants
 
 ## Evaluation
 
-The pipeline uses stratified train/validation/test splits. Thresholds should be
-selected on validation data only; the test set is reserved for final reporting.
+All models share one patient-grouped, stratified 60/20/20 split. Preprocessing
+is fit on training rows only; early stopping, calibration, thresholds and model
+selection use validation rows only; and the test split is scored once, after
+selection is frozen. See [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
 
-Primary metrics:
+Metrics: average precision (primary), AUC-ROC, Brier score, paired bootstrap
+differences, and threshold metrics (precision, recall, F1, specificity, NPV).
 
-- AUC-ROC
-- precision
-- recall
-- F1 score
-- specificity for selected threshold analyses
+## Performance
+
+Test split of 3,331 stays (18.19% prevalence), mean across seeds 1, 2 and 3:
+
+| Model | AP | AUROC | Brier |
+|---|---:|---:|---:|
+| MAFNet-T+S | 0.4857 | 0.7852 | 0.1218 |
+| LightGBM | 0.4829 | 0.7875 | 0.1346 |
+| MAFNet-Full | 0.4816 | 0.7846 | 0.1227 |
+| MAFNet-S | 0.2733 | 0.6480 | 0.1429 |
+
+These results are exploratory: every patient in the cohort has already been
+seen in a test partition during development, and no independent holdout exists.
+Full results are in [`docs/results_summary.md`](docs/results_summary.md).
 
 ## Limitations
 
 - Single-source retrospective data limits generalizability.
-- The repository cannot provide a fully runnable public demo without restricted
-  MIMIC-IV data.
+- No independent holdout; results are exploratory.
+- A runnable demo uses synthetic data only; the real results need restricted
+  MIMIC-IV access.
 - Class imbalance makes threshold selection clinically sensitive.
-- Feature engineering and imputation choices require independent review before
-  any real-world use.
+- Subgroup performance has not been evaluated for the current models.
 - The models do not replace clinical judgment.
 
 ## Ethical And Safety Notes

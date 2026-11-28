@@ -119,7 +119,7 @@ https://arxiv.org/abs/1603.02754
 Why relevant:
 
 ```text
-XGBoost is the current strongest historical baseline and should remain a core comparison model.
+XGBoost is a core tabular comparison model. It is the validation-selected model of the tabular suite (test AP 0.4857, AUROC 0.7950 in run corrected_001).
 ```
 
 ---
@@ -495,11 +495,11 @@ The custom temporal model is inspired by missingness-aware recurrent modeling id
 Use language like this for boosted trees:
 
 ```text
-Because gradient-boosted decision trees are strong baselines for structured clinical data, the project compares the custom neural model against XGBoost, LightGBM, CatBoost, and stacked ensembles.
+Because gradient-boosted decision trees are strong baselines for structured clinical data, the project compares the custom neural model against LightGBM in the corrected benchmark, and runs a tabular suite of logistic regression, random forest, ExtraTrees, XGBoost and LightGBM, with CatBoost and EBM as optional backends.
 ```
 
 Use language like this for reporting:
 
 ```text
-The evaluation protocol reports discrimination, precision-recall behavior, calibration, threshold tradeoffs, and subgroup robustness. The project is framed as retrospective academic research and is not intended for clinical deployment.
+The evaluation protocol reports discrimination, precision-recall behavior, calibration, threshold tradeoffs, and paired bootstrap comparisons across seeds. The project is framed as retrospective academic research and is not intended for clinical deployment.
 ```

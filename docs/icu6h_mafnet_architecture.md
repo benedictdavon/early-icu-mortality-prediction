@@ -84,20 +84,20 @@ V = 43 temporal channels
 x_static: [B, S]
 ```
 
-Recommended static features:
+Static features come from `DEFAULT_STATIC_FEATURE_CANDIDATES` in `src/data/branch_features.py` (see [`mafnet_branch_features.md`](mafnet_branch_features.md)):
 
 ```text
 age
-very_elderly_flag
-gender_one_hot
+age bins (age_young_adult, age_middle_aged, age_elderly, age_very_elderly)
+gender_numeric / gender
 bmi
-prior_diagnosis_count
-respiratory_diagnosis_count
-circulatory_diagnosis_count
-nervous_sensory_diagnosis_count
-metastatic_cancer_flag
-has_prior_diagnoses_flag
+prev_dx_count_total
+prior-admission ICD-chapter counts (prev_dx_*_count)
+has_prior_diagnoses
+prior_metastatic_cancer
 ```
+
+Prior-diagnosis features use completed earlier admissions only, never the index admission. In run `corrected_001`, `S = 34` after encoding.
 
 Do not include:
 
@@ -117,7 +117,7 @@ post-6-hour information
 x_aggregate: [B, A]
 ```
 
-Recommended aggregate features:
+Aggregate features are every expanded-feature column that passes the six-hour allowlist in `src/data/branch_features.py`. Identifiers, calendar fields, timestamps (`intime`, `outtime`, window ends and similar), leakage terms and non-numeric columns are rejected. Feature families include:
 
 ```text
 6-hour vital summaries
@@ -136,10 +136,10 @@ measurement count features
 measurement recency features
 ```
 
-Expected dimension:
+Dimension in run `corrected_001`:
 
 ```text
-A ≈ 100-160
+A = 1,722
 ```
 
 ---
@@ -254,13 +254,15 @@ Use clinically plausible thresholds consistently with the existing project.
 
 For each patient and each channel:
 
-1. Use only measurements with timestamps:
+1. Use only measurements available by the prediction time. The availability time is `storetime` for labs and `charttime` for charted values (`tools/build_first6h_events.py`):
 
 ```text
-ICU intime <= measurement_time <= ICU intime + 6 hours
+ICU intime <= availability_time <= ICU intime + 6 hours
 ```
 
-2. Assign each measurement to a 15-minute bin.
+Temperatures are converted to Celsius before binning.
+
+2. Assign each measurement to a 15-minute bin by its availability time.
 
 3. Compute bin statistic:
 
@@ -384,11 +386,11 @@ z_fused
   -> MortalityClassifier
   -> mortality_logit [B]
 
-Temporal hidden sequence
+Transformer-refined sequence H_attn (full window)
   -> ReconstructionHead
   -> x_recon [B, 24, 43]
 
-Temporal hidden sequence except final step
+GRU hidden sequence H_gru (causal) except final step
   -> MeasurementForecastHead
   -> mask_next_logit [B, 23, 43]
 ```
@@ -438,22 +440,30 @@ h = zeros
 Input decay:
 
 ```text
-gamma_x = exp(-relu(w_x * delta_t + b_x))
+rate_x  = softplus(r_x)            # positive, per channel
+gamma_x = exp(-rate_x * delta_t)
 ```
 
 Shapes:
 
 ```text
-w_x: [V]
-b_x: [V]
+r_x (input_decay_raw_rate): [V]
 gamma_x: [B, V]
 ```
 
-Because standardized variable means are zero:
+`softplus` keeps the rate positive and gives a nonzero gradient everywhere, so the decay rate always trains.
+
+**Initialization and scale.** `delta_t` reaches the model after `TemporalTensorNormalizer.transform_bundle`, which maps hours to `log1p(min(hours, 6)) / log1p(6)`, so it lies in `[0, 1]`. A missing bin adds 0.25 h, so one 15-minute bin is about 0.11, 1 hour is about 0.36, and the 6-hour clip is 1.0. The rate is initialized to `INPUT_DECAY_INIT_RATE = 1.0` per normalized unit (`r_x = log(expm1(1.0))`). That gives `gamma_x` of about 0.89 after one bin, 0.70 after 1 hour, and 0.37 at the clip. Starting decay is modest, and training can move it. Because the delta scale is logarithmic, the decay is a power law in hours, `gamma = (1 + hours)^(-rate / ln 7)`, rather than a fixed half-life. If the delta transform or `delta_clip_hours` changes, revisit this initialization.
+
+Because standardized variable means are zero on the training split (`TemporalTensorNormalizer.fit` uses observed training values, then clips and multiplies by the mask), zero is the training mean:
 
 ```text
 x_decay = gamma_x * x_last
 ```
+
+This matches GRU-D's decay toward the mean, `gamma * x_last + (1 - gamma) * mean`, because the mean is zero. No separate mean buffer is needed. `x_last` starts at zero and is the training mean until the first observation. The explicit no-decay ablation (`use_decay=False`) skips this path and uses the raw `x_t`.
+
+**Checkpoints.** A checkpoint with `input_decay_w`/`input_decay_b` parameters instead of `input_decay_raw_rate` cannot be loaded. `load_state_dict`, with or without `strict`, raises an error that says to retrain from scratch.
 
 Fill missing values:
 
@@ -510,16 +520,19 @@ h_t = GRUCell(128, 128)(u_t, h)
 Collect hidden states:
 
 ```text
-H = [h_1, ..., h_24]
-H: [B, 24, 128]
+H_gru = [h_1, ..., h_24]
+H_gru: [B, 24, 128]
 ```
+
+`H_gru` is causal: `h_t` depends only on bins 1 through t. It is returned as
+`gru_sequence_embedding` and is the only input to the measurement forecast head (section 10.2).
 
 ## 5.3 Transformer refinement
 
-Add positional embedding:
+Add positional embedding to a copy of `H_gru`. `H_gru` itself is left unchanged:
 
 ```text
-H = H + pos_emb
+H_in = H_gru + pos_emb
 pos_emb: [1, 24, 128]
 ```
 
@@ -738,6 +751,10 @@ Input:
 H_attn: [B, 24, 128]
 ```
 
+The reconstruction head reads the Transformer output. Its target is a hidden observed value, and
+full-window attention provides context on both sides of that value, as masked imputation requires.
+It does not forecast a future measurement.
+
 Architecture:
 
 ```text
@@ -767,8 +784,13 @@ SmoothL1Loss over artificially hidden observed values only
 Input:
 
 ```text
-H_attn[:, :-1, :]: [B, 23, 128]
+H_gru[:, :-1, :]: [B, 23, 128]
 ```
+
+The input is the GRU sequence before positional embedding and the Transformer, not `H_attn`.
+Output index `s` is computed from the state after bin `s` and predicts the measurement mask at
+bin `s + 1`. Each forecast therefore uses only bins 1 through `s`. Full-window attention would let
+it see later bins, which is the look-ahead this design avoids.
 
 Architecture:
 
@@ -812,13 +834,13 @@ Compute positive weight from training split only:
 pos_weight = sqrt(n_negative_train / n_positive_train)
 ```
 
-For the historical cohort:
+For the training split of run `corrected_001` (8,174 survivors, 1,816 deaths):
 
 ```text
-sqrt(13391 / 3531) ≈ 1.95
+sqrt(8174 / 1816) ≈ 2.12
 ```
 
-Do not hard-code this value. Compute it from the training split.
+Do not hard-code this value. `compute_pos_weight` in `src/training/losses.py` computes it from the training split (`pos_weight_strategy: sqrt_neg_pos_ratio`).
 
 ## 11.2 Reconstruction loss
 
@@ -876,9 +898,11 @@ Inputs:
 ```text
 x_corrupt
 mask_corrupt
-delta
-count
+delta_corrupt   (recomputed from mask_corrupt)
+count_corrupt   (zero at hidden positions)
 ```
+
+`delta` and `count` must be rebuilt from the corrupted mask (see 13.3). Otherwise a hidden bin's count and the delta reset after it reveal which positions are scored by the reconstruction loss.
 
 Loss:
 
@@ -939,6 +963,8 @@ min_lr = 1e-5
 ## 13.1 Full model
 
 ```python
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -1013,6 +1039,7 @@ class MAFNet(nn.Module):
 
         h_temp = temporal_out["patient_embedding"]
         h_seq = temporal_out["sequence_embedding"]
+        h_gru = temporal_out["gru_sequence_embedding"]
 
         h_static = self.static_encoder(x_static)
         h_agg = self.aggregate_encoder(x_aggregate)
@@ -1034,7 +1061,7 @@ class MAFNet(nn.Module):
         mortality_logit = self.classifier(z_fused).squeeze(-1)
 
         x_recon = self.reconstruction_head(h_seq)
-        mask_next_logit = self.mask_forecast_head(h_seq[:, :-1, :])
+        mask_next_logit = self.mask_forecast_head(h_gru[:, :-1, :])
 
         return {
             "mortality_logit": mortality_logit,
@@ -1064,8 +1091,9 @@ class MissingnessAwareTemporalEncoder(nn.Module):
         self.hidden_dim = hidden_dim
         self.n_time_steps = n_time_steps
 
-        self.input_decay_w = nn.Parameter(torch.zeros(n_channels))
-        self.input_decay_b = nn.Parameter(torch.zeros(n_channels))
+        self.input_decay_raw_rate = nn.Parameter(
+            torch.full((n_channels,), math.log(math.expm1(1.0)))
+        )
 
         self.hidden_decay = nn.Linear(n_channels, hidden_dim)
 
@@ -1123,9 +1151,7 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             d_t = delta[:, t, :]
             c_t = count[:, t, :]
 
-            gamma_x = torch.exp(
-                -torch.relu(self.input_decay_w * d_t + self.input_decay_b)
-            )
+            gamma_x = torch.exp(-F.softplus(self.input_decay_raw_rate) * d_t)
 
             x_decay = gamma_x * x_last
             x_hat = m_t * x_t + (1.0 - m_t) * x_decay
@@ -1141,9 +1167,9 @@ class MissingnessAwareTemporalEncoder(nn.Module):
             h = self.gru_cell(u_t, h)
             hidden_states.append(h.unsqueeze(1))
 
-        H = torch.cat(hidden_states, dim=1)
+        H_gru = torch.cat(hidden_states, dim=1)
 
-        H = H + self.pos_emb[:, :T, :]
+        H = H_gru + self.pos_emb[:, :T, :]
         H = self.transformer(H)
 
         scores = self.attention(H).squeeze(-1)
@@ -1159,6 +1185,7 @@ class MissingnessAwareTemporalEncoder(nn.Module):
         return {
             "patient_embedding": patient_embedding,
             "sequence_embedding": H,
+            "gru_sequence_embedding": H_gru,
             "attention_weights": alpha,
         }
 ```
@@ -1181,6 +1208,8 @@ def corrupt_observed_values(x, mask, mask_rate=0.15):
 
     return x_corrupt, mask_corrupt, recon_target_mask
 ```
+
+Training calls `corrupt_temporal_batch` in `src/training/losses.py`, which wraps the function above. It also sets `count` to zero at hidden positions and recomputes `delta` from the corrupted mask with the tensor builder's recurrence and normalization. Known remaining shortcut: derived channels (shock index, SIRS) and same-base sibling channels (for example `sbp_min` when `sbp_last` is hidden) are not hidden together with their source.
 
 ## 13.4 Loss computation
 
@@ -1304,9 +1333,19 @@ evaluation:
 
 ---
 
-# 15. Required ablations
+# 15. Variants and ablations
 
-Run these after the full model trains.
+The corrected benchmark (`src/experiments/run_corrected_benchmark.py`, pipeline stage `train_benchmark`) trains three variants over seeds 1, 2 and 3, next to a LightGBM comparator:
+
+| Variant | Branches | Notes |
+|---|---|---|
+| `MAFNet-S` | Static only | Temporal encoder, temporal heads and pretraining removed (`pretrain_epochs: 0`). |
+| `MAFNet-T+S` | Temporal + static | Same overrides as the `MAFNet-T+S` ablation. |
+| `MAFNet-Full` | Temporal + static + aggregate | Same overrides as the `MAFNet-T+S+A` ablation. |
+
+All three read identical static columns. Paired bootstrap comparisons are `MAFNet-T+S − MAFNet-S` (value of the temporal branch) and `MAFNet-Full − MAFNet-T+S` (value of the aggregate branch).
+
+`src/experiments/run_mafnet_ablations.py` runs single-seed component ablations outside the pipeline:
 
 | Experiment | Description |
 |---|---|
@@ -1318,8 +1357,8 @@ Run these after the full model trains.
 | `NoAux` | Remove reconstruction and mask-forecast losses. |
 | `NoGate` | Replace gated fusion with plain concatenation. |
 | `NoPretrain` | Skip self-supervised pretraining. |
-| `XGB+MAFNet` | Average calibrated XGBoost and MAFNet probabilities. |
-| `Stacked` | OOF logistic meta-learner over GBDT models and MAFNet. |
+
+Probability-averaging and stacking helpers (`src/evaluation/ensembles.py`, `src/models/stacking.py`) exist, but no ensemble is part of the benchmark.
 
 ---
 
@@ -1359,31 +1398,32 @@ maximize validation average precision
 
 ---
 
-# 17. Expected result interpretation
+# 17. Results
 
-Good result:
+Run `corrected_001`: 16,651 stays, 18.18% mortality, test split of 3,331 stays. Mean [min, max] across seeds 1, 2 and 3:
 
-```text
-MAFNet AUC: 0.835-0.850
-MAFNet AP: competitive with XGBoost
-Better recall at high-sensitivity threshold
-Ablations show decay/missingness/temporal branch contributes signal
-```
+| Model | AP | AUROC | Brier |
+|---|---|---|---|
+| MAFNet-T+S | 0.4857 [0.4738, 0.4951] | 0.7852 [0.7803, 0.7878] | 0.1218 [0.1209, 0.1233] |
+| LightGBM | 0.4829 [0.4813, 0.4845] | 0.7875 [0.7869, 0.7886] | 0.1346 [0.1344, 0.1347] |
+| MAFNet-Full | 0.4816 [0.4774, 0.4847] | 0.7846 [0.7817, 0.7889] | 0.1227 [0.1222, 0.1229] |
+| MAFNet-S | 0.2733 [0.2732, 0.2735] | 0.6480 [0.6479, 0.6481] | 0.1429 [0.1428, 0.1430] |
 
-Strong result:
-
-```text
-MAFNet AUC: 0.850+
-MAFNet improves AP or high-sensitivity threshold performance
-MAFNet + XGBoost ensemble improves over both single models
-```
-
-Portfolio-winning result:
+Paired bootstrap (95% interval):
 
 ```text
-XGBoost or LightGBM remains best single model,
-but MAFNet captures complementary temporal signal,
-and the calibrated ensemble is the best final model.
+MAFNet-T+S − MAFNet-S    AP +0.222 [0.184, 0.262]   beyond seed variance
+MAFNet-Full − MAFNet-T+S AP −0.005 [−0.025, 0.014]  within seed variance
 ```
 
-This is credible because boosted trees are very strong on engineered tabular ICU features. The custom model does not need to dominate to be valuable.
+Interpretation:
+
+```text
+The temporal branch carries the signal: it raises AP by about 0.22 over static-only.
+The aggregate branch adds nothing measurable on top of temporal + static.
+MAFNet-T+S and LightGBM are a practical tie on discrimination; there is no clear winner.
+MAFNet has the lower Brier score after validation-only Platt scaling.
+No ensemble was run.
+```
+
+These results are exploratory: every patient in the cohort has already been seen in a test partition during development. See [`results_summary.md`](results_summary.md).

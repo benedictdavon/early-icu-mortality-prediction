@@ -4,6 +4,8 @@ This file converts the improvement strategy into an implementation plan for a co
 
 The coding agent should treat this as the working roadmap. Do not implement roadmap sections out of order unless a prerequisite is already complete.
 
+Checkbox key: `[x]` implemented and tested in the repository; `[ ]` not implemented. Notes say when something is implemented but not run by `python -m pipeline run --profile full`. Status reflects the latest full run, `corrected_001`: 16,651 ICU stays, 18.18% mortality, split 9,990 / 3,330 / 3,331.
+
 ---
 
 # Global implementation rules
@@ -20,29 +22,34 @@ The coding agent should treat this as the working roadmap. Do not implement road
 
 ## Leakage rules
 
-- All feature values must be available within the first 6 hours after ICU admission.
+- All feature values must be available by the 6-hour prediction time (ICU admission + 6 hours).
+- Labels come from the index admission's in-hospital death flag.
 - Thresholds must be selected on validation data only.
 - Calibration must be fit on validation data only.
+- Model selection must be frozen on validation data before any test scoring.
 - Test data must be used only for final reporting.
 - Imputers, scalers, encoders, and feature selectors must be fit on training data only.
 - Cross-validation meta-models must use out-of-fold predictions only.
 
 ## Coding style
 
-Prefer modular files:
+Modular layout in use:
 
 ```text
+pipeline/
 src/
   data/
   features/
+  feature_extraction/
+  preprocessing/
   models/
   training/
   evaluation/
-  reports/
+  experiments/
 configs/
+tools/
 tests/
 docs/
-reports/
 ```
 
 Every experiment should have:
@@ -67,7 +74,7 @@ calibration status
 
 Create the project structure needed for reproducible experiments.
 
-## Files to create or update
+## Files
 
 ```text
 src/config.py
@@ -77,7 +84,8 @@ src/utils/logging.py
 src/data/schema.py
 configs/base.yaml
 configs/paths.example.yaml
-docs/reproducibility.md
+configs/pipeline/demo.yaml
+configs/pipeline/full.yaml
 ```
 
 ## Implementation checklist
@@ -103,6 +111,7 @@ docs/reproducibility.md
   - [x] model checkpoints
   - [x] prediction files
   - [x] local configs containing restricted paths
+- [ ] `docs/reproducibility.md` (not written; reproduction steps live in the README and `docs/demo.md`).
 
 ## Done criteria
 
@@ -112,31 +121,75 @@ docs/reproducibility.md
 
 ---
 
+# Pipeline orchestration
+
+## Goal
+
+Run the whole benchmark from one command, with resumable, hash-checked stages.
+
+## Files
+
+```text
+pipeline/
+configs/pipeline/demo.yaml
+configs/pipeline/full.yaml
+scripts/run_overnight_training.sh
+scripts/run_overnight_training.ps1
+tools/make_synthetic_mimic.py
+Dockerfile
+.github/workflows/ci.yml
+tests/test_pipeline_orchestrator.py
+tests/test_synthetic_demo.py
+```
+
+## Implementation checklist
+
+- [x] `python -m pipeline run --profile {demo,full}` with `--run-dir`, `--from-stage`, `--only`, `--set`, `--dry-run`.
+- [x] 11 stages: cohort, features, events, storetime_report, split_manifest, validate_inputs, train_suite, train_xgboost, train_benchmark, evaluate, report.
+- [x] Each stage runs as a fresh subprocess and writes a record with input and output sha256 hashes.
+- [x] A changed input or parameter reruns that stage and every stage after it.
+- [x] CUDA check and pytest preflight in the full profile.
+- [x] Overnight scripts are thin wrappers over the orchestrator.
+- [x] Seeded synthetic MIMIC-shaped generator for a CPU demo.
+- [x] Docker image that runs the demo.
+- [x] CI workflow that runs pytest, the generator and the demo (not yet run on GitHub).
+
+## Done criteria
+
+- The full profile completes on restricted data (done: `corrected_001`, all 11 stages).
+- The demo profile completes on synthetic data locally and in Docker (done).
+
+---
+
 # Leakage-safe split and baseline rerun
 
 ## Goal
 
-Re-run the existing baseline with fixed threshold selection.
+Run the baseline with a leakage-safe split and fixed threshold selection.
 
-## Files to create or update
+## Files
 
 ```text
 src/data/splitting.py
+src/data/split_manifest.py
+tools/make_split_manifest.py
+tools/validate_corrected_inputs.py
 src/evaluation/metrics.py
 src/evaluation/thresholds.py
 src/evaluation/bootstrap.py
-src/evaluation/report_tables.py
-src/experiments/run_baseline.py
-tests/test_splitting.py
-tests/test_thresholds.py
-configs/baseline_xgboost.yaml
+src/experiments/run_model_suite.py
+tests/test_data_splitting.py
+tests/test_split_manifest.py
+tests/test_threshold_selection.py
+tests/test_metrics_bootstrap.py
+tests/test_validate_corrected_inputs.py
 ```
 
 ## Required implementation details
 
 ### Split function
 
-Implement:
+Implemented:
 
 ```python
 make_train_valid_test_split(
@@ -153,39 +206,24 @@ make_train_valid_test_split(
 Behavior:
 
 - If `patient_ids` is provided, no patient can appear in more than one split.
-- Stratification should preserve mortality rate as closely as possible.
+- Stratification preserves mortality rate as closely as possible.
 - Return row indices or internal keys; do not write identifiers to public reports.
+
+`tools/make_split_manifest.py` writes this split once as a manifest keyed by `stay_id`, shared by every model, and every stage checks its sha256.
 
 ### Threshold function
 
-Implement:
+Implemented:
 
 ```python
 select_thresholds(y_valid, p_valid) -> dict
 ```
 
-Return:
-
-```python
-{
-    "screening": {
-        "threshold": float,
-        "rule": "highest threshold with recall >= 0.85"
-    },
-    "balanced_f1": {
-        "threshold": float,
-        "rule": "max validation F1"
-    },
-    "high_precision": {
-        "threshold": float,
-        "rule": "highest threshold with precision >= 0.65"
-    }
-}
-```
+Policies: `high_sensitivity`, `balanced_f1`, `high_precision`, each with its rule and fallback flag.
 
 ### Metric function
 
-Implement:
+Implemented:
 
 ```python
 compute_binary_metrics(y_true, p_pred, threshold) -> dict
@@ -212,48 +250,92 @@ threshold
 
 ### Bootstrap confidence intervals
 
-Implement:
+Implemented:
 
 ```python
 bootstrap_metric_ci(y_true, p_pred, metric_fn, n_boot=1000, seed=42)
+paired_bootstrap_metric_difference(y_true, p_a, p_b, metric_name=..., n_boot=..., seed=...)
 ```
 
 Rules:
 
-- Sample rows with replacement.
+- Sample rows with replacement (by subject when a subject has more than one stay).
 - Skip bootstrap samples containing only one class for AUC.
 - Report 2.5th and 97.5th percentiles.
 
 ## Implementation checklist
 
-- [x] Build stratified split.
+- [x] Build stratified, patient-grouped split.
+- [x] Write one shared split manifest and verify its hash at every stage.
 - [x] Verify no overlap between split IDs.
+- [x] Validate cohort, features, events and manifest against each other before training.
 - [x] Train baseline logistic regression.
 - [x] Train baseline random forest.
 - [x] Train baseline XGBoost.
 - [x] Select thresholds on validation.
 - [x] Apply fixed thresholds to test.
 - [x] Compute all metrics.
-- [x] Generate ROC curve.
-- [x] Generate PR curve.
-- [x] Generate calibration plot.
+- [x] ROC and PR curve helpers (`src/evaluation/plots.py`; not generated by the pipeline).
+- [x] Generate calibration plot (per model in the suite).
 - [x] Save aggregate JSON/CSV reports.
 - [x] Do not save row-level predictions to public folder.
 
 ## Tests
 
 - [x] `test_no_patient_overlap_between_splits`
-- [x] `test_threshold_selection_accepts_only_validation_inputs`
-- [x] `test_thresholds_are_not_recomputed_on_test`
+- [x] `test_threshold_selection_uses_validation_not_test`
+- [x] `test_selected_thresholds_are_applied_unchanged_to_test`
 - [x] `test_metrics_confusion_matrix_consistency`
 - [x] `test_bootstrap_ci_shape`
+- [x] `test_paired_bootstrap_metric_difference_schema`
 
 ## Done criteria
 
-- Baseline report generated.
-- Historical XGBoost performance is approximately reproduced.
+- Baseline report generated (`model_suite/model_comparison_table.csv`).
+- Leakage-fixed XGBoost: test AUROC 0.7950, AP 0.4857.
 - Threshold leakage is fixed.
-- All leakage-safe split and baseline tests pass.
+- All split and baseline tests pass.
+
+---
+
+# Cohort, label and availability fixes
+
+## Goal
+
+Anchor the cohort, labels and every feature to what is known at the 6-hour prediction time.
+
+## Files
+
+```text
+src/cohort_selection.py
+src/feature_extraction/labels.py
+src/feature_extraction/observation_eligibility.py
+src/feature_extraction/labs.py
+src/temperature_units.py
+tools/build_first6h_events.py
+tools/report_storetime_availability.py
+tests/test_cohort_eligibility.py
+tests/test_mortality_labels.py
+tests/test_observation_availability.py
+tests/test_temporal_events_availability.py
+tests/test_prior_history.py
+tests/test_temperature_units.py
+```
+
+## Implementation checklist
+
+- [x] Choose the first ICU stay per patient before eligibility filtering.
+- [x] Keep only stays alive and in the ICU at the 6-hour prediction time.
+- [x] Take the label from the index admission's in-hospital death flag.
+- [x] Count lab results only once stored (`storetime`).
+- [x] Convert temperatures to Celsius.
+- [x] Build diagnosis history from earlier admissions only.
+- [x] Report result availability per run (`storetime_availability/`).
+
+## Done criteria
+
+- Cohort flow: 21,347 ICU stays loaded; 4,031 repeat stays, 5 without charted records, 512 discharged before 6 h and 148 deaths before 6 h excluded; 16,651 stays remain.
+- All label rows reconcile to the index admission flag.
 
 ---
 
@@ -263,17 +345,16 @@ Rules:
 
 Create transparent documentation for every feature and automated tests proving that feature generation respects the first-6-hour window.
 
-## Files to create or update
+## Files
 
 ```text
-src/features/registry.py
 src/features/provenance.py
 docs/feature_dictionary.csv
 docs/leakage_checklist.md
-tests/fixtures/synthetic_events.csv
-tests/fixtures/synthetic_cohort.csv
+tests/fixtures/
 tests/test_temporal_window.py
 tests/test_feature_provenance.py
+tests/test_leakage_guards.py
 ```
 
 ## Feature dictionary schema
@@ -299,7 +380,7 @@ notes
 
 ## Implementation checklist
 
-- [x] Create a feature registry object or table.
+- [x] Create a feature registry table (`src/features/provenance.py`).
 - [x] Register existing demographic features.
 - [x] Register existing vital features.
 - [x] Register existing lab features.
@@ -318,7 +399,7 @@ notes
 
 ## Done criteria
 
-- Feature dictionary exists and is machine-generated or automatically checked.
+- Feature dictionary exists and is automatically checked.
 - Synthetic fixture tests pass.
 - No feature lacks provenance metadata.
 
@@ -330,7 +411,7 @@ notes
 
 Add stronger first-6-hour feature signal for tabular models and MAFNet aggregate branch.
 
-## Files to create or update
+## Files
 
 ```text
 src/features/time_bins.py
@@ -338,12 +419,10 @@ src/features/trajectory.py
 src/features/measurement_process.py
 src/features/organ_dysfunction.py
 src/features/interactions.py
-src/features/build_features.py
+src/feature_extraction/expanded_features.py
 configs/features_expanded.yaml
-tests/test_time_bins.py
-tests/test_trajectory_features.py
-tests/test_measurement_process.py
-tests/test_organ_dysfunction.py
+tests/test_expanded_feature_builders.py
+tests/test_expanded_feature_pipeline.py
 ```
 
 ## Required feature additions
@@ -421,10 +500,11 @@ tests/test_organ_dysfunction.py
 
 ## Done criteria
 
-- Expanded features can be generated from the same cohort.
-- Feature dictionary includes all new features.
-- XGBoost can train on expanded features.
-- Feature ablation report shows which feature groups help.
+- [x] Expanded features can be generated from the same cohort.
+- [x] Feature dictionary includes all new features.
+- [x] XGBoost can train on expanded features.
+- [x] Baseline vs expanded ablation: no gain (test AP 0.4590 expanded vs 0.4673 baseline).
+- [ ] Per-feature-group ablation report.
 
 ---
 
@@ -432,12 +512,12 @@ tests/test_organ_dysfunction.py
 
 ## Goal
 
-Establish a stronger non-neural and tabular-DL comparison set.
+Establish a stronger non-neural comparison set.
 
-## Files to create or update
+## Files
 
 ```text
-src/models/base.py
+src/models/base/
 src/models/tabular/logistic.py
 src/models/tabular/random_forest.py
 src/models/tabular/extra_trees.py
@@ -448,15 +528,17 @@ src/models/tabular/ebm_model.py
 src/experiments/run_model_suite.py
 configs/models/logistic.yaml
 configs/models/random_forest.yaml
+configs/models/extra_trees.yaml
 configs/models/xgboost.yaml
 configs/models/lightgbm.yaml
 configs/models/catboost.yaml
 configs/models/ebm.yaml
+tests/test_model_suite.py
 ```
 
 ## Common model interface
 
-Implement:
+Implemented:
 
 ```python
 class BaseRiskModel:
@@ -481,18 +563,20 @@ class BaseRiskModel:
 - [x] Wrap ExtraTrees.
 - [x] Wrap XGBoost.
 - [x] Wrap LightGBM.
-- [x] Wrap CatBoost.
-- [x] Add EBM if dependency is available.
-- [x] Add hyperparameter search with Optuna or randomized search.
+- [x] Wrap CatBoost (optional backend; skipped in `corrected_001` because `catboost` was not installed).
+- [x] Add EBM if dependency is available (skipped in `corrected_001` because `interpret` was not installed).
+- [x] Add randomized hyperparameter search (disabled in the full profile).
+- [x] Train-only feature selection (`none`, `xgboost`, `logistic`; full profile uses XGBoost, at most 150).
 - [x] Use validation set for early stopping where applicable.
 - [x] Compute identical metrics for every model.
 - [x] Save aggregate comparison table.
 
 ## Done criteria
 
-- Model suite runs from one command.
-- All models use the same split.
-- Output table includes AUC, AP, Brier, threshold metrics, and CIs.
+- Model suite runs from one command (`train_suite` stage).
+- All models use the same split manifest.
+- Output table includes AUC, AP, Brier, threshold metrics, and bootstrap CIs (200 resamples).
+- Latest run: 5 completed, 2 skipped, 0 failed; tree models within 0.015 AP (XGBoost 0.4857, random forest 0.4740, ExtraTrees 0.4716, LightGBM 0.4714); logistic regression 0.4355.
 
 ---
 
@@ -502,14 +586,17 @@ class BaseRiskModel:
 
 Create the data tensors needed by ICU6H-MAFNet.
 
-## Files to create or update
+## Files
 
 ```text
 src/data/temporal_dataset.py
+src/data/branch_features.py
 src/features/temporal_tensor_builder.py
 src/features/temporal_channels.py
 configs/mafnet.yaml
 tests/test_temporal_tensor_builder.py
+tests/test_temporal_dataset.py
+tests/test_mafnet_branch_features.py
 ```
 
 ## Tensor specification
@@ -596,6 +683,7 @@ critical_value_count_bin
 - [x] Clip standardized values to [-5, 5].
 - [x] Store missing standardized values as 0.0.
 - [x] Log-transform deltas and counts.
+- [x] Exclude raw timestamp columns from the aggregate branch.
 - [x] Add tests for a tiny synthetic patient with known expected tensor values.
 
 ## Done criteria
@@ -612,7 +700,7 @@ critical_value_count_bin
 
 Build the custom missingness-aware temporal fusion model.
 
-## Files to create or update
+## Files
 
 ```text
 src/models/mafnet/model.py
@@ -623,6 +711,9 @@ src/evaluation/mafnet_eval.py
 configs/mafnet.yaml
 tests/test_mafnet_forward.py
 tests/test_mafnet_loss.py
+tests/test_mafnet_input_decay.py
+tests/test_mafnet_causal_forecast.py
+tests/test_mafnet_training.py
 ```
 
 ## Architecture modules
@@ -663,7 +754,7 @@ Return:
 
 - [x] Load pretrained temporal encoder.
 - [x] Train full model.
-- [x] Use weighted BCE for mortality.
+- [x] Use weighted BCE for mortality (`pos_weight = sqrt(n_neg / n_pos)` from the training split, ≈ 2.12 for `corrected_001`).
 - [x] Keep auxiliary losses active with small weights.
 - [x] Early stop on validation average precision.
 - [x] Save aggregate training curves.
@@ -674,7 +765,7 @@ Return:
 - One epoch over synthetic data works.
 - Full training runs without NaNs.
 - Validation predictions are produced.
-- Test predictions are produced only for final report.
+- Test predictions are produced only after selection is frozen.
 
 ---
 
@@ -684,15 +775,14 @@ Return:
 
 Turn model logits into usable calibrated risk scores and validation-selected threshold policies.
 
-## Files to create or update
+## Files
 
 ```text
 src/evaluation/calibration.py
-src/evaluation/threshold_policy.py
+src/evaluation/thresholds.py
 src/evaluation/plots.py
-reports/calibration_report.md
-reports/threshold_policy_report.md
 tests/test_calibration.py
+tests/test_evaluation_plots.py
 ```
 
 ## Implementation checklist
@@ -701,14 +791,15 @@ tests/test_calibration.py
 - [x] Optionally add isotonic calibration as ablation.
 - [x] Apply calibration to validation and test probabilities.
 - [x] Select three thresholds using validation probabilities:
-  - [x] screening
+  - [x] high sensitivity
   - [x] balanced F1
   - [x] high precision
 - [x] Apply fixed thresholds to test.
 - [x] Plot calibration curve.
 - [x] Compute Brier score.
 - [x] Compute ECE.
-- [x] Save threshold report.
+- [x] Save per-model threshold reports (`<model>/threshold_policy_report.json`).
+- [ ] Standalone calibration and threshold-policy reports (`reports/` is not created).
 
 ## Done criteria
 
@@ -718,42 +809,55 @@ tests/test_calibration.py
 
 ---
 
-# Ablations and ensembling
+# Corrected benchmark, ablations and ensembling
 
 ## Goal
 
-Prove which parts of MAFNet matter and test whether MAFNet adds complementary signal to boosted trees.
+Prove which parts of MAFNet matter, compare it fairly with boosted trees, and test whether it adds complementary signal.
 
-## Files to create or update
+## Files
 
 ```text
+src/experiments/run_corrected_benchmark.py
+src/evaluation/selection.py
+src/evaluation/benchmark.py
 src/experiments/run_mafnet_ablations.py
 src/models/stacking.py
 src/experiments/run_stacking.py
-reports/mafnet_ablation_report.md
-reports/ensemble_report.md
+tests/test_corrected_benchmark.py
+tests/test_selection_protocol.py
+tests/test_mafnet_ablations.py
 tests/test_stacking_oof.py
+tests/test_ensembles.py
 ```
 
-## Required MAFNet ablations
+## Corrected benchmark
 
-- [x] `MAFNet-T`: temporal branch only.
-- [x] `MAFNet-T+S`: temporal + static.
-- [x] `MAFNet-T+S+A`: full model.
-- [x] `NoDecay`: replace decay logic with zero-imputed GRU.
-- [x] `NoTransformer`: remove transformer encoder layer.
-- [x] `NoAux`: remove reconstruction and mask forecast losses.
-- [x] `NoGate`: replace gated fusion with concatenation.
-- [x] `NoPretrain`: train from scratch.
-- [x] `XGB+MAFNet`: average calibrated probabilities.
-- [x] `Stacked`: OOF logistic meta-learner over XGBoost, LightGBM, CatBoost, MAFNet.
+- [x] MAFNet-S, MAFNet-T+S, MAFNet-Full and LightGBM over seeds 1, 2, 3.
+- [x] Validation-only selection by AP, then AUROC, frozen in `selection.json` before test scoring.
+- [x] sha256 check of `selection.json` between the two phases.
+- [x] Paired bootstrap (1,000 resamples) on AP, AUROC and Brier, with a seed-variance flag.
+- [x] Report labelled `exploratory`.
+
+Result (test, mean across seeds): MAFNet-T+S AP 0.4857, LightGBM 0.4829, MAFNet-Full 0.4816, MAFNet-S 0.2733. MAFNet-T+S − MAFNet-S = +0.222 AP (95% CI 0.184 to 0.262); MAFNet-Full − MAFNet-T+S = −0.005 AP, within seed variance.
+
+## MAFNet component ablations
+
+- [x] `MAFNet-T+S`: temporal + static (in the benchmark).
+- [x] `MAFNet-T+S+A`: full model (in the benchmark).
+- [x] `MAFNet-S`: static only (in the benchmark).
+- [x] `MAFNet-T`: temporal branch only (in `run_mafnet_ablations.py`; not run on `corrected_001`).
+- [x] `NoDecay`, `NoTransformer`, `NoAux`, `NoGate`, `NoPretrain` (in `run_mafnet_ablations.py`; not run on `corrected_001`).
+- [x] `XGB+MAFNet`: average calibrated probabilities (in `src/models/stacking.py`; not run on `corrected_001`).
+- [x] `Stacked`: OOF logistic meta-learner (in `src/models/stacking.py`; not run on `corrected_001`).
 
 ## Done criteria
 
-- Ablation table generated.
-- Best single model and best ensemble are identified.
-- Stacking uses out-of-fold predictions only.
-- Test set remains locked until final evaluation.
+- [x] Variant table generated with seed ranges.
+- [x] Best single model identified on validation (MAFNet-T+S seed 2).
+- [ ] Best ensemble identified.
+- [x] Stacking uses out-of-fold predictions only.
+- [x] Test set remains locked until selection is frozen.
 
 ---
 
@@ -763,17 +867,15 @@ tests/test_stacking_oof.py
 
 Evaluate whether performance is stable across clinically meaningful subgroups and random seeds.
 
-## Files to create or update
+## Files
 
 ```text
 src/evaluation/subgroups.py
 src/evaluation/robustness.py
-reports/subgroup_report.md
-reports/seed_stability_report.md
 tests/test_subgroups.py
 ```
 
-## Subgroups
+## Subgroups (implemented in `subgroups.py`)
 
 - [x] Age: `<50`, `50-64`, `65-79`, `80+`
 - [x] Sex
@@ -784,7 +886,7 @@ tests/test_subgroups.py
 - [x] ICU unit type if available
 - [x] Ventilation status if available
 
-## Metrics per subgroup
+## Metrics per subgroup (implemented)
 
 - [x] n
 - [x] mortality rate
@@ -799,9 +901,9 @@ tests/test_subgroups.py
 
 ## Done criteria
 
-- Small subgroups are flagged.
-- Report includes cautious interpretation.
-- No subgroup claims are overstated.
+- [x] Small subgroups are flagged.
+- [ ] Subgroup report generated for the current models (the pipeline does not run it).
+- [x] Seed stability: 3 seeds in the corrected benchmark.
 
 ---
 
@@ -811,20 +913,20 @@ tests/test_subgroups.py
 
 Make the repository understandable to recruiters, engineers, and ML researchers without exposing restricted data.
 
-## Files to create or update
+## Files
 
 ```text
 README.md
-docs/model_card.md
-docs/datasheet.md
-docs/feature_dictionary.md
+MODEL_CARD.md
+docs/results_summary.md
+docs/evaluation_protocol.md
 docs/leakage_checklist.md
-docs/threshold_policy.md
-docs/tripod_ai_checklist.md
-docs/probast_ai_notes.md
-reports/final_model_report.md
-reports/final_plots/
+docs/feature_dictionary.csv
+docs/demo.md
+report/REPORT.md
 ```
+
+Not written: `docs/datasheet.md`, `docs/threshold_policy.md`, `docs/tripod_ai_checklist.md`, `docs/probast_ai_notes.md`, `reports/final_model_report.md`.
 
 ## README structure
 
@@ -838,7 +940,7 @@ reports/final_plots/
 - [x] Evaluation protocol.
 - [x] Main results.
 - [x] Calibration and threshold policy.
-- [x] Subgroup analysis.
+- [x] Subgroup analysis (utilities described; no results).
 - [x] Leakage prevention.
 - [x] Reproducibility instructions.
 - [x] Limitations.
@@ -846,21 +948,23 @@ reports/final_plots/
 
 ## Final report plots
 
-- [x] ROC curve.
-- [x] PR curve.
-- [x] Calibration curve.
-- [x] Threshold tradeoff curve.
-- [x] Confusion matrix at three thresholds.
-- [x] SHAP feature importance for best tree model.
-- [x] MAFNet temporal attention plot using synthetic/deidentified example only.
-- [x] Subgroup performance plot.
-- [x] Ablation bar chart.
+Plot helpers exist in `src/evaluation/plots.py` and are tested. The full run writes calibration curves and MAFNet training curves; the others are not generated by the pipeline.
+
+- [x] ROC curve (helper).
+- [x] PR curve (helper).
+- [x] Calibration curve (generated per model).
+- [x] Threshold tradeoff curve (helper).
+- [x] Confusion matrix at three thresholds (helper).
+- [x] Feature importance bar chart (helper).
+- [x] MAFNet temporal attention plot (helper; synthetic example only).
+- [x] Subgroup performance plot (helper).
+- [x] Ablation bar chart (helper).
 
 ## Done criteria
 
 - Final public repo contains only safe artifacts.
 - Documentation explains the project clearly.
-- Results are not overclaimed.
+- Results are not overclaimed and are labelled exploratory.
 - The project reads as an applied clinical ML engineering project.
 
 ---
@@ -868,15 +972,18 @@ reports/final_plots/
 # Suggested implementation order summary
 
 ```text
-0. Repo/config safety
-1. Split + baseline metrics + threshold fix
-2. Feature provenance + leakage tests
-3. Expanded feature engineering
-4. Stronger tabular model suite
-5. MAFNet tensor builder
-6. MAFNet model implementation
-7. Calibration + threshold policy
-8. Ablations + ensembling
-9. Subgroup + robustness analysis
-10. Final docs and reports
+0. Repo/config safety                         done
+1. Split + baseline metrics + threshold fix   done
+2. Cohort, label and availability fixes       done
+3. Feature provenance + leakage tests         done
+4. Expanded feature engineering               done (no gain over baseline)
+5. Stronger tabular model suite               done (CatBoost/EBM optional)
+6. MAFNet tensor builder                      done
+7. MAFNet model implementation                done
+8. Calibration + threshold policy             done
+9. Corrected benchmark                        done
+10. Component ablations + ensembling          code done, not run
+11. Subgroup + robustness analysis            code done, not run
+12. Pipeline orchestration, demo, Docker, CI  done (CI not yet run on GitHub)
+13. Final docs and reports                    partly done
 ```

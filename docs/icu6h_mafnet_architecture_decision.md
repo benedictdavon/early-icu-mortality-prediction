@@ -9,7 +9,7 @@ Decision date:
 Status:
 
 ```text
-Accepted for implementation
+Implemented and evaluated in the corrected benchmark (run corrected_001, 2026-11-26)
 ```
 
 Decision:
@@ -27,16 +27,17 @@ The project predicts in-hospital mortality using data from the first 6 hours aft
 The dataset has:
 
 ```text
-16,922 ICU patients
-13,391 survivors
-3,531 non-survivors
-20.87% mortality rate
+16,651 first ICU stays, alive and in the ICU at the 6-hour prediction time
+13,624 survivors
+3,027 non-survivors
+18.18% mortality rate
+train / validation / test: 9,990 / 3,330 / 3,331
 ```
 
-The current strongest historical model is an XGBoost ensemble with approximately:
+The strongest tabular comparator in the corrected benchmark is LightGBM, with test results (mean across seeds 1, 2 and 3):
 
 ```text
-AUC-ROC ≈ 0.8465
+AP 0.4829, AUROC 0.7875, Brier 0.1346
 ```
 
 The existing pipeline already includes strong engineered tabular features:
@@ -470,17 +471,19 @@ fewer hyperparameters than focal loss
 works well with threshold tuning
 ```
 
-Full class ratio is around:
+On the current training split (8,174 survivors, 1,816 deaths) the full class ratio is:
 
 ```text
-n_negative / n_positive ≈ 3.79
+n_negative / n_positive ≈ 4.50
 ```
 
 But using the full ratio can overemphasize positives and hurt calibration. The square-root ratio is a moderate compromise:
 
 ```text
-sqrt(3.79) ≈ 1.95
+sqrt(4.50) ≈ 2.12
 ```
+
+`compute_pos_weight` in `src/training/losses.py` computes it from the training split each run.
 
 Focal loss is reserved for ablation only because it adds extra hyperparameters and may harm probability calibration.
 
@@ -614,8 +617,8 @@ Mitigation:
 
 ```text
 Frame MAFNet as a temporal representation experiment.
-Use MAFNet probabilities in ensemble with XGBoost/LightGBM.
-Report ablations and complementary signal.
+Compare branch variants (static-only, temporal + static, full) over several seeds.
+Report paired bootstrap differences against the variants and LightGBM.
 ```
 
 Success does not require MAFNet to be the best single model.
@@ -673,32 +676,60 @@ test_no_post_6h_events_used
 
 # 18. Final decision
 
-Implement ICU6H-MAFNet exactly as specified in:
+ICU6H-MAFNet is implemented as specified in:
 
 ```text
 icu6h_mafnet_architecture.md
 ```
 
-Primary comparisons:
+Benchmark comparisons (corrected benchmark, seeds 1, 2 and 3, one shared split):
 
 ```text
-XGBoost
-LightGBM
-CatBoost
-MAFNet
-XGBoost + MAFNet
-Stacked ensemble
+MAFNet-S      static branch only
+MAFNet-T+S    temporal + static
+MAFNet-Full   temporal + static + aggregate
+LightGBM      tabular comparator
 ```
 
-Primary evaluation metrics:
+The tabular model suite (logistic regression, random forest, ExtraTrees, XGBoost, LightGBM, with CatBoost and EBM as optional backends) runs on the same split.
+
+Evaluation metrics:
 
 ```text
+average precision (primary)
 AUC-ROC
-average precision / PR-AUC
 Brier score
+paired bootstrap differences
 calibration
 threshold-policy metrics
-subgroup robustness
+```
+
+# 19. Outcome
+
+Test results in run `corrected_001` (mean across seeds):
+
+| Model | AP | AUROC | Brier |
+|---|---:|---:|---:|
+| MAFNet-T+S | 0.4857 | 0.7852 | 0.1218 |
+| LightGBM | 0.4829 | 0.7875 | 0.1346 |
+| MAFNet-Full | 0.4816 | 0.7846 | 0.1227 |
+| MAFNet-S | 0.2733 | 0.6480 | 0.1429 |
+
+Paired bootstrap (95% interval):
+
+```text
+MAFNet-T+S − MAFNet-S    AP +0.222 [0.184, 0.262]   beyond seed variance
+MAFNet-Full − MAFNet-T+S AP −0.005 [−0.025, 0.014]  within seed variance
+```
+
+What this means for the decision:
+
+```text
+The temporal, missingness-aware branch is the part of MAFNet that carries signal.
+The aggregate branch adds nothing measurable on top of temporal + static.
+MAFNet-T+S ties LightGBM on discrimination and has the lower Brier score; there is no clear winner.
+No MAFNet + GBDT ensemble or stacked model was run.
+Results are exploratory: every patient has already been seen in a test partition during development.
 ```
 
 Expected portfolio story:
