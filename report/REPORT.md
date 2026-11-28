@@ -625,12 +625,12 @@ This project was completed as part of the **AI in EHR – AI Capstone 2025** cou
 
 ## Team Acknowledgment
 
-This project was originally conducted as a group assignment for the **NYCU AI Capstone 2025** course, in collaboration with:
+My teammates on the original **NYCU AI Capstone 2025** group assignment were:
 
 - [Tymofii Voitekh 提姆西]
 - [Jorge Tyrakowski 狄豪飛]
 
-This GitHub repository reflects **my personal implementation and exploration** of the final project. All code and analysis here were done independently by me.
+I developed the implementation in this repository and conducted the analyses reported here.
 
 ## References
 
