@@ -209,5 +209,6 @@ original group assignment.
 
 ## License
 
-Academic use only. Data access and use are governed by the MIMIC-IV / PhysioNet
-credentialed health data license.
+The code is released under the [MIT License](LICENSE). The license covers the
+code only. MIMIC-IV data is not included, and its access and use are governed
+by the PhysioNet credentialed health data license.
