@@ -149,7 +149,7 @@ bash scripts/run_overnight_training.sh
 Set `SKIP_PREPROCESS=1` to reuse existing processed CSVs, `RUN_MAFNET=0` or
 `RUN_MAFNET_ABLATIONS=0` to skip temporal neural runs, and `REQUIRE_GPU=0` only
 for local dry runs. The script runs `pytest` before training by default; set
-`RUN_PYTEST=0` only when you intentionally want to skip that preflight check.
+`RUN_PYTEST=0` to skip that check.
 
 Optional processed-feature leakage check:
 
@@ -208,4 +208,4 @@ major diagnosis group, lactate measured status, missingness level, measurement
 intensity quartile, ICU unit type when available, and ventilation status when
 available. Reports include subgroup size, mortality rate, AUC-ROC, average
 precision, Brier score, calibration slope/intercept, and threshold metrics.
-Small subgroups are flagged for cautious interpretation.
+Small subgroups are flagged because their estimates are unreliable.

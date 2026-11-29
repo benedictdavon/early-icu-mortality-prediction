@@ -1,35 +1,33 @@
 # Leakage audit
 
-After the course ended, I audited the original pipeline before building on it.
-The audit found eight defects. Most let information from after the six-hour
-prediction time, or from the test patients, reach the models. Fixing them lowered
-the best test average precision (AP) from 0.63 to 0.48. The old score was
-inflated, not better.
+Before building on the course project, I audited the original pipeline. I found
+eight defects. Most of them let information from after the six-hour prediction
+time, or from the test patients, reach the models. After fixing them, the best
+test average precision (AP) fell from 0.63 to 0.48.
 
-## How the audit worked
+## Method
 
-Each suspected defect was reproduced on a small synthetic input before anything
-was changed. A missing file, a lab result released after the cutoff, or a
-temperature in Fahrenheit was enough to show the bug in isolation. Where the
-original run's saved artifacts could answer a question (how labels were
-assigned, which rows a feature selector saw, what a checkpoint contained), I
-measured it directly from aggregate counts. Every fix then got a regression test
-built from the same synthetic case.
+I reproduced each suspected defect on a small synthetic input before changing
+any code, for example a lab result released after the cutoff or a temperature
+recorded in Fahrenheit. Where the original run's saved artifacts could answer a
+question directly, such as how labels were assigned, which rows the feature
+selector used, or what a checkpoint contained, I measured it from aggregate
+counts. Each fix then got a regression test built from the same synthetic case.
 
 ## Findings
 
-| # | Defect | How it leaked or distorted results | Measured on the original run |
+| # | Defect | Effect | Measured on the original run |
 |---|---|---|---|
-| 1 | **Cohort eligibility tied to the wrong time.** Stays were kept if they lasted six hours from the first charted record, which usually precedes ICU admission. | Patients who died or left the ICU before hour six stayed in the cohort, so their outcome was effectively visible inside the observation window. | 192 retained stays died before hour six (about 6% of positives); 123 left the ICU before hour six. |
-| 2 | **Mortality labels matched by patient, not admission.** | A death in a *later* hospital admission marked the index stay as a death. | 302 survivors labelled as deaths; prevalence 20.87% instead of 19.08%. |
-| 3 | **"Prior" diagnoses included the current and future admissions.** | The index admission's billing codes, assigned at discharge, and metastatic codes from later admissions became features. | Reproduced on synthetic histories; both features were MAFNet inputs. |
-| 4 | **Measurements outside the six-hour window.** | Hour-zero features accepted values from any time before admission (a lactate drawn 72 hours earlier), and lab results counted from collection time even when they were released after the cutoff. | Reproduced on synthetic events. |
-| 5 | **Mixed temperature units.** | Fahrenheit and Celsius readings shared one variable, so 98.6 °F read as a fever and inflated SIRS and critical-value counts. | Reproduced on synthetic events. |
-| 6 | **Feature selection fit on all rows.** | The XGBoost feature selector saw the test patients' outcomes before the data was split. | Selection logs show all 16,922 rows. |
-| 7 | **Timestamps encoded as features.** | MAFNet's aggregate branch one-hot encoded raw admission timestamps. | 50,750 of its 52,506 aggregate inputs were timestamp indicators. |
-| 8 | **Three MAFNet training bugs.** | Input decay could not learn (zero gradient at initialization), the next-bin forecast task could see future bins, and masked values stayed visible through their time and count inputs. | All 86 decay parameters in the saved checkpoint were still at their initial value. |
+| 1 | Cohort eligibility was based on the first charted record instead of ICU admission. | Patients who died or left the ICU before hour six stayed in the cohort, so their outcome was effectively visible during the observation window. | 192 stays with death before hour six (about 6% of deaths) and 123 that left the ICU before hour six. |
+| 2 | Mortality labels were matched by patient instead of admission. | A death during a later admission was counted as a death in the index stay. | 302 survivors labelled as deaths; prevalence 20.87% instead of 19.08%. |
+| 3 | "Prior" diagnoses included the current and later admissions. | Discharge billing codes from the index admission, and metastatic cancer codes from later admissions, became features. | Reproduced on synthetic histories; both features were MAFNet inputs. |
+| 4 | Measurements from outside the six-hour window were used. | Hour-zero features accepted values from any time before admission, such as a lactate taken 72 hours earlier, and lab results counted from the time of collection even when they were released after the cutoff. | Reproduced on synthetic events. |
+| 5 | Fahrenheit and Celsius temperatures shared one variable. | 98.6 °F was treated as a fever, which inflated SIRS and critical-value counts. | Reproduced on synthetic events. |
+| 6 | Feature selection was fit on all rows. | The XGBoost feature selector saw the test patients' outcomes before the split. | The selection logs show all 16,922 rows. |
+| 7 | Raw timestamps were used as features. | MAFNet's aggregate branch one-hot encoded admission timestamps. | 50,750 of its 52,506 aggregate inputs were timestamp indicators. |
+| 8 | MAFNet had three training bugs. | The input decay could not learn because its gradient was zero at initialization, the next-bin forecasting task could see future bins, and hidden values stayed visible through their time and count inputs. | All 86 decay parameters in the saved checkpoint were still at their initial value. |
 
-## Impact
+## Effect on the results
 
 | | Before | After |
 |---|---:|---:|
@@ -39,27 +37,25 @@ built from the same synthetic case.
 | Best tabular model, test AUROC | 0.8475 | 0.7875 |
 | MAFNet temporal + static, test AP | 0.5896 | 0.4857 (mean of 3 seeds) |
 
-The drop reflects all the fixes together and cannot be split between them. The
-corrected numbers are the honest starting point. The bedside features added
-afterwards raised test AP to 0.64 on the corrected cohort (see
-[bedside_benchmark.md](bedside_benchmark.md)).
+The drop comes from all the fixes together; I did not measure each one
+separately. The corrected numbers are the baseline for everything that follows.
+Adding bedside assessments later raised test AP to 0.64 on the corrected cohort
+(see [bedside_benchmark.md](bedside_benchmark.md)).
 
-## Safeguards now in place
+## Safeguards in place now
 
-- **One prediction time.** Cohort eligibility, feature windows and the temporal
-  tensors all use `intime + 6h` from one helper. A stay is eligible only if the
+- Cohort eligibility, feature windows and the temporal tensors all use the same
+  prediction time, `intime + 6h`, from one helper. A stay is eligible only if the
   patient is alive and still in the ICU at that time.
-- **Availability, not just collection time.** A lab or charted value counts only
-  if it was stored by the cutoff.
-- **One frozen split.** A patient-grouped split manifest, verified by hash at
-  every stage, is shared by every model. Preprocessing and feature selection are
-  fit on training rows only.
-- **Validation-only selection.** Each benchmark freezes its model choice in a
-  hashed `selection.json` before the test split is scored once.
-- **Input validation.** `tools/validate_corrected_inputs.py` stops a run if the
-  cohort, features, events and manifest disagree, or if a retired column
-  reappears.
-- **Regression tests.** Each finding has synthetic tests:
+- A lab or charted value counts only if it was stored by the cutoff.
+- One patient-grouped split manifest is shared by every model and checked by hash
+  at each stage. Preprocessing and feature selection are fit on training data
+  only.
+- Each benchmark writes its model choice to a hashed `selection.json` before the
+  test set is scored once.
+- `tools/validate_corrected_inputs.py` stops a run if the cohort, features,
+  events and split do not match, or if a removed column reappears.
+- Each finding has synthetic regression tests:
 
   | Finding | Tests |
   |---|---|
@@ -72,12 +68,10 @@ afterwards raised test AP to 0.64 on the corrected cohort (see
   | 7 | `test_mafnet_branch_features.py` |
   | 8 | `test_mafnet_input_decay.py`, `test_mafnet_causal_forecast.py`, `test_mafnet_corruption_consistency.py` |
 
-## What I took from it
+## Notes
 
-- **Check the data definition before the model.** Seven of the eight defects
-  were in data preparation (cohort, labels, features and preprocessing), before
-  any model was trained.
-- **A high score is a reason to look harder.** The original 0.63 AP looked like
-  a success.
-- **Write the failing case first.** Every defect was easy to fix once a small
-  synthetic example reproduced it, and that example became the test.
+Seven of the eight defects were in data preparation (cohort, labels, features and
+preprocessing). None of them raised an error or a warning, and the original
+0.63 AP looked plausible. Reproducing each bug
+on a small synthetic example first made the fixes straightforward, and those
+examples now serve as the regression tests.

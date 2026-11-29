@@ -1,21 +1,21 @@
 # Bedside and trajectory models
 
 Adding structured bedside assessments to the six-hour features raised test
-average precision (AP) from 0.50 to 0.64. Neurologic findings mattered most. A
-follow-up with finer-grained assessments reached 0.65, but that further gain is
-not statistically significant.
+average precision (AP) from 0.50 to 0.64, with neurologic findings contributing
+the most. A follow-up with more detailed assessments reached 0.65, but the
+additional gain is not statistically significant.
 
 ## Setup
 
-- **Cohort:** the corrected cohort of 16,651 first ICU stays, alive and still in
+- Cohort: the corrected cohort of 16,651 first ICU stays, alive and still in
   the ICU at hour six, with the same 9,990 / 3,330 / 3,331 patient split as the
   [corrected benchmark](results_summary.md).
-- **Outcome:** death during the index hospital admission. AP is computed for
+- Outcome: death during the index hospital admission. AP is computed for
   that class.
-- **Selection:** every choice of inputs, model and blend weights was made on
+- Selection: every choice of inputs, model and blend weights was made on
   validation patients. The test split was scored once, after the choice was
   written to disk.
-- **Inputs added:**
+- Inputs added:
   - Bedside measurements: GCS components, RASS, respiratory support settings,
     blood gases, extra chemistry and hematology, alternate blood-pressure
     readings, and positive-rate infusion starts.
@@ -42,11 +42,13 @@ validation patients:
 | + both | 0.6259 | 0.8525 |
 | + both and structured exams | **0.6433** | **0.8545** |
 
-To see what the final LightGBM relies on, each feature group was shuffled across
-validation patients (five repeats). Shuffling neurologic inputs cut AP by
-**0.249** and AUROC by **0.100**. Admission context cost 0.050 AP, extra labs
-0.019 and respiratory support 0.012. These measure reliance, not gain: groups
-overlap, so the drops do not add up. The table above measures gain directly.
+To see what the final LightGBM relies on, I shuffled each feature group across
+the validation patients five times. Shuffling the neurologic inputs
+lowered AP by 0.249 and AUROC by 0.100. Shuffling admission context lowered AP
+by 0.050, extra labs by 0.019 and respiratory support by 0.012. These numbers
+show how much the trained model relies on each group. Because the groups
+overlap, they do not add up, and the table above is the better measure of what
+each group adds.
 
 ## Models and blend (validation)
 
@@ -66,7 +68,7 @@ adds missingness indicators and passes the result through two residual blocks
 [Gorishniy et al., 2022](references.md#tabular-models)). It scored below the
 boosted trees on its own but improved the blend.
 
-The selected **bedside ensemble** averages probabilities with fixed weights:
+The selected bedside ensemble averages probabilities with fixed weights:
 25% LightGBM, 25% XGBoost, 35% residual MLP and 15% MAFNet-T+S. Selection ranked
 candidates by AP, with AUROC as a tiebreaker.
 
@@ -87,12 +89,13 @@ LightGBM, out-of-fold over three folds of the 9,990 training patients:
 | + those summaries and timing | 0.6159 | 0.8586 |
 | + those summaries and structured chart indicators | **0.6177** | 0.8609 |
 
-Timing features did not help; extra assessments did. A learning curve on the last
-row (1,665, 3,330 and 6,660 training patients per fit) raised AP from 0.568 to
-0.598 to 0.618. That suggests more patients would still help.
+The timing features did not improve the model, while the extra assessments did.
+With the inputs from the last row, training on 1,665, 3,330 and 6,660 patients
+gave an AP of 0.568, 0.598 and 0.618, so more training patients would probably
+still help.
 
 A GRU over twelve half-hour bins plus static summaries reached 0.6279 AP on
-validation, below the boosted trees. The selected **trajectory hybrid** gives
+validation, below the boosted trees. The selected trajectory hybrid gives
 equal weight to the bedside ensemble and to new LightGBM, XGBoost and residual
 MLP models trained on the extra assessments. It scored 0.6572 AP and 0.8617
 AUROC on validation.
@@ -115,7 +118,8 @@ bootstrap resamples; each patient has one stay.
 | Bedside ensemble − MAFNet-T+S | +0.171 (0.139 to 0.204) | +0.081 (0.068 to 0.096) |
 | Trajectory hybrid − bedside ensemble | +0.006 (−0.003 to 0.015) | +0.002 (−0.002 to 0.005) |
 
-The bedside gain is large and clear. The trajectory gain is within noise.
+The improvement from bedside inputs is large and its interval is well above
+zero. The trajectory hybrid's improvement is within the bootstrap noise.
 
 ## Calibration
 
@@ -129,9 +133,9 @@ a Brier score of 0.149.
 | LightGBM on the original six-hour channels | 0.1202 | 0.019 | 0.88 | 18.0% | 18.2% |
 | MAFNet-T+S (Platt-calibrated) | 0.1233 | 0.015 | 0.96 | 18.5% | 18.2% |
 
-Both ensembles are well calibrated. Slopes near 1 mean their risks are neither
-too extreme nor too compressed, and the calibration error is about two percentage
-points. They under-predict slightly overall (16.8% and 17.3% against 18.2%),
+Both ensembles are well calibrated. A slope close to 1 means the predicted risks
+are not systematically too extreme or too compressed, and the expected
+calibration error is about two percentage points. They under-predict slightly overall (16.8% and 17.3% against 18.2%),
 most in the 20–30% predicted-risk band, where observed mortality was about 30%.
 The blends were not recalibrated after averaging.
 
@@ -141,9 +145,8 @@ reliability curve in the README uses ten equal-count bins of 333 patients.
 
 ## Limits
 
-Every patient in this extract was seen in a test partition during earlier
-development, so these are exploratory within-cohort results. A fresh patient
-cohort is needed to confirm them.
+Every patient in this extract was in a test split during earlier development,
+so these results are exploratory. They need to be confirmed on new patients.
 
 ## Reproduce
 

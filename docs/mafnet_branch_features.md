@@ -64,5 +64,5 @@ When `resolve_branch_features` gets only column names, the dtype and value rules
 ## Known limits
 
 - The `derived_clinical` pattern is broad. Names like `has_*` and `*_dysfunction` match it, so a numeric column with such a name is accepted as a derived clinical feature. String columns with those names are still rejected.
-- `derived_clinical` and `clinical_interaction` may combine pre-ICU history with six-hour values. The window is recorded as "0h or pre-ICU" to "6h". This is accepted because it leaks nothing.
+- `derived_clinical` and `clinical_interaction` may combine pre-ICU history with six-hour values. The window is recorded as "0h or pre-ICU" to "6h". This is allowed because both parts are available by hour six.
 - All prior-history ICD-chapter counts and the deterministic age bins (`age_young_adult`, `age_middle_aged`, `age_elderly`, `age_very_elderly`) are in the static list. Interaction terms that mix in six-hour data, such as `age_x_shock_index`, are not.

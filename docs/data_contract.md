@@ -1,7 +1,7 @@
 # Data contract
 
-The code expects authorized local access to the course-provided MIMIC-IV
-extract. Raw data and patient-level processed data are never committed.
+The code needs local, authorized access to the MIMIC-IV extract provided by the
+course. Raw data and patient-level processed data are never committed.
 
 ## Raw input layout
 
@@ -16,22 +16,27 @@ Expected raw tables depend on the stage being run:
 | Feature extraction | ICU chartevents, outputevents, hospital labevents, diagnoses |
 | Labels | Hospital admission outcome fields for in-hospital mortality |
 
-The course data has recoded identifiers and edited dates. The code treats
-`subject_id`, `hadm_id`, and `stay_id` as identifiers, not model features.
+The course data has recoded identifiers and shifted dates. `subject_id`, `hadm_id`
+and `stay_id` are only used as identifiers, never as model features.
 
 ## Inputs for the medication and cohort experiment
 
-The [experiment runner](../src/experiments/run_cohort_admission_reason.py) reads these local files in addition to the processed pipeline outputs.
+The [experiment runner](../src/experiments/run_cohort_admission_reason.py) reads
+these local files in addition to the processed pipeline outputs.
 
 | Input | Purpose |
 |---|---|
-| `processed/final_cohort.csv` and `processed/split_manifest.csv` with its JSON metadata | Match patients to their first ICU stay and frozen partition |
+| `processed/final_cohort.csv` and `processed/split_manifest.csv` with its JSON metadata | Match patients to their first ICU stay and their split |
 | `processed_pre_repair/final_cohort.csv` | Identify patients already used in the earlier cohort |
 | `icu/_chartevents.csv` and `icu/_d_items.csv` | Link structured assessments to an ICU stay and check observation and storage times |
 | `hosp/_pharmacy.csv` | Join orders on `subject_id` and `hadm_id`. Require `entertime` and `verifiedtime` within the ICU window, with entry at or before verification |
-| `processed/first6h_events.csv`, extracted feature matrices and fitted model files | Reconstruct the archived predictions on the same stays |
+| `processed/first6h_events.csv`, extracted feature matrices and fitted model files | Replay the saved models' predictions on the same stays |
 
-The pharmacy count uses distinct `poe_id` values per stay, falling back to `pharmacy_id` for entries without a provider order ID. The nine indicators match prespecified medication names. Unmapped names still contribute to the count. Additional extracts need consistent patient, admission and stay identifiers before the runner can reserve previously unseen patients.
+The pharmacy count uses distinct `poe_id` values per stay, or `pharmacy_id` when an
+entry has no provider order ID. The nine indicators match prespecified medication
+names, and medications outside those groups still count. A new extract needs
+identifiers that are consistent with this one before the runner can find and
+reserve new patients.
 
 ## Processed feature contract
 
@@ -54,7 +59,7 @@ manifest files against each other before any model trains.
 
 | Artifact | Producer |
 |---|---|
-| `data/processed/final_cohort.csv` | `src/cohort_selection.py` |
+| `data/processed/final_cohort.csv`, `cohort_flow.json` | `src/cohort_selection.py` |
 | `data/processed/extracted_features.csv` | `src/extract_features.py --disable-expanded-features` |
 | `data/processed/extracted_features_expanded.csv` | `src/extract_features.py --enable-expanded-features` |
 | `data/processed/first6h_events.csv` | `tools/build_first6h_events.py` |
@@ -66,4 +71,4 @@ manifest files against each other before any model trains.
 
 `python -m pipeline run --profile full` produces all of them in order.
 
-Keep all patient-level CSVs, model artifacts, and row-level predictions local.
+All patient-level CSVs, model files and row-level predictions stay local.

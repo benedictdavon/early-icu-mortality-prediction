@@ -1,7 +1,7 @@
 # Leakage checklist
 
-Run through this list before treating any result as reportable. Each item
-corresponds to a defect found in the [leakage audit](leakage_audit.md).
+I check every result against this list before reporting it. Most items come from
+a defect found in the [leakage audit](leakage_audit.md).
 
 ## Cohort and time window
 
@@ -24,8 +24,8 @@ corresponds to a defect found in the [leakage audit](leakage_audit.md).
   admissions.
 - Convert temperatures to one unit (Celsius) before summarizing.
 - Keep feature provenance documented in `docs/feature_dictionary.csv`.
-- Treat missingness indicators as allowed only when they are derived from
-  within-window measurement availability.
+- Use missingness indicators only if they come from measurements inside the
+  six-hour window.
 
 ## Preprocessing
 
@@ -41,7 +41,8 @@ corresponds to a defect found in the [leakage audit](leakage_audit.md).
 - Freeze model selection before any test scoring.
 - Apply selected thresholds unchanged to the held-out test split.
 - Write aggregate reports only; keep per-stay probabilities local.
-- Treat retrospective performance as experimental, not deployment-ready.
+- Report retrospective performance as experimental. It does not show that a model
+  is ready for clinical use.
 
 ## Automated check
 

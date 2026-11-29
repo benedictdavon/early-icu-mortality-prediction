@@ -1,13 +1,13 @@
 # Corrected benchmark
 
-The first benchmark after the [leakage audit](leakage_audit.md). It compares
-MAFNet variants with LightGBM and a tabular model suite on the corrected cohort,
-using the original six-hour features. The bedside, trajectory and medication
-experiments build on it; see [bedside_benchmark.md](bedside_benchmark.md) and
+This is the first benchmark run after the [leakage audit](leakage_audit.md). It
+compares MAFNet variants with LightGBM and a tabular model suite on the corrected
+cohort, using the original six-hour features. The bedside, trajectory and
+medication experiments build on it; see [bedside_benchmark.md](bedside_benchmark.md) and
 [medication_experiment.md](medication_experiment.md).
 
-**Evidence status: exploratory.** Every patient in the cohort was seen in a test
-partition during earlier development, so no independent holdout exists.
+These results are exploratory: every patient in the cohort was in a test split
+during earlier development, so there is no independent holdout.
 
 ## Run
 
@@ -48,16 +48,15 @@ Paired bootstrap differences, 95% intervals:
 | MAFNet-T+S − MAFNet-S | +0.222 [0.184, 0.262] | +0.144 [0.119, 0.172] | −0.023 [−0.027, −0.018] |
 | MAFNet-Full − MAFNet-T+S | −0.005 [−0.025, 0.014] | −0.001 [−0.014, 0.009] | +0.001 [−0.001, 0.003] |
 
-- **The time series carries the signal.** Adding the six-hour sequence to static
-  features raises AP by 0.22, far beyond the seed-to-seed spread.
-- **The aggregate branch adds nothing.** MAFNet-Full and MAFNet-T+S differ by less
-  than their seed spread on every metric.
-- **MAFNet-T+S and LightGBM tie** on discrimination: an AP gap of 0.003, against a
-  MAFNet seed range of 0.021. MAFNet's lower Brier score reflects its Platt
-  calibration on validation data; this LightGBM was not recalibrated.
+- Adding the six-hour sequence to static features raises AP by 0.22, far more
+  than the variation between seeds.
+- The aggregate branch does not help: MAFNet-Full and MAFNet-T+S differ by less
+  than their seed-to-seed variation on every metric.
+- MAFNet-T+S and LightGBM perform about the same. Their AP differs by 0.003, while
+  MAFNet's AP varies by 0.021 across seeds. MAFNet's lower Brier score comes from
+  Platt scaling on validation data; this LightGBM was not recalibrated.
 
-A difference smaller than the seed-to-seed range of either model is treated as
-noise.
+I treat a difference smaller than either model's seed-to-seed range as noise.
 
 ## Tabular model suite
 
@@ -73,8 +72,9 @@ CatBoost and EBM are optional backends and were not installed for this run.
 | LightGBM | 0.7888 | 0.4714 | 0.1398 | 0.4176 | 0.5561 | 0.8275 | 0.4770 |
 | Logistic regression | 0.7684 | 0.4355 | 0.1935 | 0.3403 | 0.6997 | 0.6983 | 0.4579 |
 
-XGBoost was selected on validation. The tree models lie within about 0.015 AP of
-each other and were not compared with paired tests, so they are a near-tie.
+XGBoost was selected on validation. The tree models are within about 0.015 AP of
+each other and were not compared with paired tests, so I treat them as roughly
+equal.
 
 ## Expanded features
 
@@ -84,14 +84,13 @@ each other and were not compared with paired tests, so they are a near-tie.
 | Expanded (1,774 columns) | 0.7874 | 0.4590 | 0.1445 | 0.3880 | 0.6172 | 0.7835 | 0.4764 |
 
 The expanded set (hourly bins, trajectories, instability and
-measurement-process features) did not improve XGBoost. This is why the later
-experiments added new clinical inputs rather than more summaries of the same
-measurements.
+measurement-process features) did not improve XGBoost. The later experiments
+added new clinical inputs instead of more summaries of the same measurements.
 
 ## Summary
 
-- On the corrected cohort, the best models reach AUROC about 0.79 and AP about
-  0.48 at 18% prevalence, neural and tabular alike.
-- The six-hour time series is the main signal beyond static features.
-- No model is a clear winner at this stage. The large later gain came from new
-  bedside inputs, not from model choice.
+- On the corrected cohort, the best neural and tabular models both reach an
+  AUROC of about 0.79 and an AP of about 0.48, at 18% prevalence.
+- The six-hour time series adds 0.22 AP over static features alone.
+- No model clearly outperforms the others at this stage. The later improvement
+  came from adding bedside inputs; see [bedside_benchmark.md](bedside_benchmark.md).

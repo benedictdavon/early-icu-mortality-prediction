@@ -8,39 +8,42 @@ after the course
 **Objective.** Estimate a patient's risk of dying during the hospital stay using
 only data available six hours after ICU admission.
 
-**Data.** A course-provided MIMIC-IV extract. After an audit of the original
-pipeline, the cohort is 16,651 first ICU stays of patients alive and still in the
-ICU at hour six, with 3,027 in-hospital deaths (18.2%).
+**Data.** A MIMIC-IV extract provided by the course. After an audit of the
+original pipeline, the cohort is 16,651 first ICU stays of patients who were alive
+and still in the ICU at hour six, with 3,027 in-hospital deaths (18.2%).
 
 **Methods.** Gradient-boosted trees, a residual MLP and MAFNet, a custom
 missingness-aware temporal network, were trained on one patient-grouped split.
-All selection used validation data. The test split was scored once per frozen
-model, and comparisons use paired patient bootstrap intervals.
+All model selection used validation data, each selected model was scored once on
+the test split, and comparisons use paired bootstrap intervals over patients.
 
-**Results.** The audit found eight defects that inflated the original score;
-fixing them lowered test average precision (AP) from 0.63 to 0.48. On the
+**Results.** The audit found eight defects that inflated the original score.
+Fixing them lowered test average precision (AP) from 0.63 to 0.48. On the
 corrected cohort, adding structured bedside assessments raised test AP to 0.644
 and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.120 to 0.175). A
-follow-up ensemble reached AP 0.650 and AUROC 0.863, a further gain within noise.
-The ensembles are well calibrated (Brier 0.0995, calibration slope 1.03). Every
-reported number was reproduced exactly from the published code.
+follow-up ensemble reached AP 0.650 and AUROC 0.863, but that further gain is
+within the bootstrap noise. The ensembles are well calibrated (Brier 0.0995,
+calibration slope 1.03). Rerunning the published code reproduced every reported
+number exactly.
 
-**Conclusion.** What a model is given matters more than which model is used. The
-neurologic and respiratory assessments charted in the first hours carry the
-largest signal. The results are exploratory: every patient in the extract was
-seen in earlier test partitions, and an independent cohort is needed to confirm
-them.
+**Conclusion.** Adding clinical inputs improved the models far more than changing
+the model type. Neurologic assessments charted in the first hours contributed the
+most. The results are exploratory, because every patient in the extract was in a
+test split during earlier development, and they need to be confirmed on an
+independent cohort.
 
 ## 1. Background
 
 Patients admitted to the ICU have a high risk of dying in hospital. An early risk
-estimate can support research on triage and monitoring, but only if it uses
-information that is actually available at the time of prediction. ICU data in
-the first hours are sparse and irregular, and which tests were ordered is itself
-informative. This project compares strong tabular baselines with a temporal model
-designed for such data, under a protocol built to prevent leakage.
+estimate is useful for research on triage and monitoring if it only uses
+information that is available when the prediction is made. ICU data
+from the first hours are sparse and irregular, and the choice of which tests to
+order is informative in itself. This project compares tabular models with a
+temporal model built for this kind of data, using an evaluation protocol that
+prevents leakage.
 
-This is a retrospective academic study, not a clinical decision-support system.
+This is a retrospective academic study. It is not a clinical decision-support
+system.
 See the [model card](../MODEL_CARD.md) for intended use and limitations.
 
 ## 2. Data and cohort
@@ -58,12 +61,12 @@ recoded and dates shifted by the teaching assistants.
 | Excluded: died before hour six | 148 |
 | **Final cohort** | **16,651** |
 
-- **Prediction time:** ICU admission plus six hours.
-- **Eligibility:** the first ICU stay per patient, chosen before any other
+- Prediction time: ICU admission plus six hours.
+- Eligibility: the first ICU stay per patient, chosen before any other
   filter, and the patient alive and still in the ICU at hour six.
-- **Outcome:** death during the index hospital admission. The labels agree with
+- Outcome: death during the index hospital admission. The labels agree with
   the admission's in-hospital death flag for every patient.
-- **Split:** one stratified, patient-grouped split of 9,990 training, 3,330
+- Split: one stratified, patient-grouped split of 9,990 training, 3,330
   validation and 3,331 test patients, shared by every model and checked by hash.
 
 ## 3. Features
@@ -85,19 +88,19 @@ inputs.
 
 ## 4. Models
 
-- **Tabular suite:** logistic regression, random forest, ExtraTrees, XGBoost and
+- Tabular suite: logistic regression, random forest, ExtraTrees, XGBoost and
   LightGBM. Feature selection is fit on training rows only.
-- **MAFNet:** a GRU-D-style recurrent encoder with learned decay, a one-layer
+- MAFNet: a GRU-D-style recurrent encoder with learned decay, a one-layer
   transformer and attention pooling, fused with static and aggregate branches
   through a patient-specific gate. It is pretrained on masked-value
   reconstruction and next-bin measurement forecasting, then fine-tuned with
   weighted cross-entropy and Platt-calibrated on validation logits. Details:
   [mafnet.md](../docs/mafnet.md).
-- **Residual MLP:** quantile-based numerical encoding, missingness indicators and
+- Residual MLP: quantile-based numerical encoding, missingness indicators and
   two residual blocks.
-- **Bedside ensemble:** 25% LightGBM, 25% XGBoost, 35% residual MLP and 15%
+- Bedside ensemble: 25% LightGBM, 25% XGBoost, 35% residual MLP and 15%
   MAFNet, with the trees and MLP averaged over seeds 1–3.
-- **Trajectory hybrid:** equal weights for the bedside ensemble and three models
+- Trajectory hybrid: equal weights for the bedside ensemble and three models
   retrained with additional assessment summaries and chart indicators.
 
 ## 5. Evaluation
@@ -114,10 +117,11 @@ Randomly initialized models are run with three seeds, and model comparisons use
 
 ### 6.1 Leakage audit
 
-The original pipeline let outcome information into the six-hour window: patients
+The original pipeline let outcome information into the six-hour window. Patients
 who died before hour six stayed in the cohort, deaths in later admissions were
-labelled as index deaths, and the feature selector saw the test labels. Five
-other defects are documented in the [leakage audit](../docs/leakage_audit.md).
+labelled as deaths in the index stay, and the feature selector saw the test
+labels. The [leakage audit](../docs/leakage_audit.md) describes these and five
+other defects.
 
 | | Before | After |
 |---|---:|---:|
@@ -128,8 +132,8 @@ other defects are documented in the [leakage audit](../docs/leakage_audit.md).
 
 ### 6.2 Corrected benchmark
 
-With the original six-hour features, neural and tabular models tie (test, mean of
-three seeds):
+With the original six-hour features, the neural and tabular models perform about
+the same (test set, mean of three seeds):
 
 | Model | AP | AUROC | Brier |
 |---|---:|---:|---:|
@@ -139,14 +143,15 @@ three seeds):
 | MAFNet-S (static only) | 0.273 | 0.648 | 0.143 |
 
 The six-hour time series adds 0.22 AP over static features (95% CI 0.18 to 0.26).
-Aggregate summaries add nothing to MAFNet, and the expanded feature set does not
-improve XGBoost. Full tables: [results_summary.md](../docs/results_summary.md).
+The aggregate summaries do not improve MAFNet, and the expanded feature set does
+not improve XGBoost. The full tables are in
+[results_summary.md](../docs/results_summary.md).
 
 ### 6.3 Bedside and trajectory models
 
-On validation, structured exams and bedside measurements raised LightGBM's AP
-from 0.527 to 0.643. Shuffling the neurologic inputs alone cut it by 0.249. On the
-3,331 test patients (606 deaths):
+On validation, adding structured exams and bedside measurements raised
+LightGBM's AP from 0.527 to 0.643, and shuffling the neurologic inputs alone
+lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
 
 | Model | AP | AUROC |
 |---|---:|---:|
@@ -155,9 +160,9 @@ from 0.527 to 0.643. Shuffling the neurologic inputs alone cut it by 0.249. On t
 | LightGBM on the original six-hour channels | 0.498 | 0.802 |
 | MAFNet-T+S checkpoint | 0.474 | 0.780 |
 
-The bedside ensemble beats the baseline by +0.146 AP (95% CI 0.120 to 0.175) and
-+0.059 AUROC (0.048 to 0.072). The trajectory hybrid's further +0.006 AP
-(−0.003 to 0.015) is not significant. Details:
+The bedside ensemble improves on the baseline by 0.146 AP (95% CI 0.120 to 0.175)
+and 0.059 AUROC (0.048 to 0.072). The trajectory hybrid's further gain of 0.006
+AP (−0.003 to 0.015) is not significant. Details are in
 [bedside_benchmark.md](../docs/bedside_benchmark.md).
 
 ### 6.4 Calibration
@@ -174,39 +179,43 @@ They slightly under-predict overall, most in the 20–30% predicted-risk band.
 ### 6.5 Medication orders
 
 Adding verified medication orders to the trajectory hybrid raised validation AP
-from 0.657 to 0.664 (+0.007, 95% CI 0.002 to 0.012). Two other questions could not
-be tested: no source in the extract records an admission reason available by
-hour six, and every eligible patient was already in the cohort. Details:
-[medication_experiment.md](../docs/medication_experiment.md).
+from 0.657 to 0.664 (a gain of 0.007, 95% CI 0.002 to 0.012). Two other ideas
+could not be tested: no source in the extract records an admission reason that
+was available by hour six, and every eligible patient was already in the cohort.
+Details are in [medication_experiment.md](../docs/medication_experiment.md).
 
 ## 7. Discussion
 
-**What matters.** The largest single gain came from adding clinical assessments,
-not from changing the model. Neurologic status dominated: shuffling it cut
-validation AP by 0.25, from 0.64 to about 0.39. The custom temporal model matched LightGBM on the
-same inputs and added a small amount to the final blend. Engineered summaries of
-the same measurements captured most of what the sequence carried.
+The largest improvement came from adding clinical assessments rather than from
+changing the model. Neurologic status was the most important input: shuffling it
+lowered validation AP by 0.25, from 0.64 to about 0.39. MAFNet performed about as
+well as LightGBM on the same inputs and added a small amount to the final
+ensemble, and engineered summaries of the same measurements captured most of the
+information in the time series.
 
-**Limitations.**
+### Limitations
 
-- **No independent holdout.** Every patient was seen in a test partition during
+- There is no independent holdout. Every patient was in a test split during
   earlier development, so all results are exploratory.
-- **One center.** The data are a single-center retrospective extract;
-  documentation habits and outcome rates differ between hospitals.
-- **No subgroup analysis.** Performance by age, sex and unit type has not been
-  evaluated for the final models.
-- **Six-hour window only.** The model cannot see deterioration after hour six.
-- **Validation-only medication result.** The medication result is on validation
-  patients, who also set neural early stopping.
+- The data come from a single center. Documentation habits and mortality rates
+  differ between hospitals.
+- Performance by age, sex and unit type has not been evaluated for the final
+  models.
+- The model only sees the first six hours, so it cannot account for later
+  deterioration.
+- The medication result is on validation patients, who were also used for early
+  stopping of the neural networks.
 
-**Future work.** Score the frozen models on a new MIMIC-IV extract or on eICU,
-evaluate performance and calibration by subgroup, and test admission reason once
-a timestamped source is available.
+### Future work
+
+The next steps are to score the saved models on a new MIMIC-IV extract or on
+eICU, to evaluate performance and calibration by subgroup, and to test admission
+reason once a source with reliable timestamps is available.
 
 ## 8. Reproducibility
 
-The whole pipeline runs from one command, a synthetic demo runs it on a CPU in CI,
-and every number in this report was regenerated exactly from the published code
+The whole pipeline runs from one command, and a synthetic demo runs it on a CPU in
+CI. Every number in this report was regenerated exactly from the published code
 ([reproducibility record](../docs/reproducibility.md)). Setup and commands are in
 the [README](../README.md).
 

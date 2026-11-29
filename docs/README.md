@@ -4,7 +4,7 @@
 
 | Document | Summary |
 |---|---|
-| [Leakage audit](leakage_audit.md) | Eight defects in the original pipeline, how they were found, and what fixing them cost |
+| [Leakage audit](leakage_audit.md) | Eight defects in the original pipeline, how they were found, and how the scores changed after fixing them |
 | [Corrected benchmark](results_summary.md) | MAFNet against LightGBM and the tabular suite on the corrected cohort (AP about 0.48) |
 | [Bedside and trajectory models](bedside_benchmark.md) | Structured bedside assessments raise test AP to 0.64–0.65; calibration |
 | [Medication experiment](medication_experiment.md) | Verified medication orders add a small gain; admission reason and cohort size could not be tested |

@@ -1,22 +1,22 @@
-# MAFNet: a missingness-aware temporal model
+# MAFNet
 
-MAFNet (Missingness-Aware Fusion Network) is the project's custom neural model.
-It reads the first six hours of ICU measurements as an irregular time series,
-not as summary statistics, and it treats *when* and *how often* something was
-measured as signal.
+MAFNet (Missingness-Aware Fusion Network) is the custom neural model in this
+project. It reads the first six hours of ICU measurements as an irregular time
+series, and it also uses the timing and frequency of each measurement as input.
 
-**Result in one line:** the temporal branch carries real signal (+0.22 AP over
-static features alone), but MAFNet only ties a LightGBM model built on
-engineered summaries. In the final ensemble it earns a 15% weight.
+On the corrected cohort, the temporal branch adds 0.22 AP over static features
+alone. Overall, MAFNet performs about the same as a LightGBM model trained on
+engineered six-hour summaries, and it gets a 15% weight in the final ensemble.
 
-## Why a custom model
+## Motivation
 
-The first six hours of ICU data are short, sparse and irregular. Labs may be
-drawn once or not at all, and vitals are charted at uneven intervals. Missingness
-is informative: a lactate that was ordered says something about the patient.
-Gradient-boosted trees see this only through hand-built summaries (counts, time
-since last value, missingness flags). MAFNet tests whether a model that reads
-the raw sequence, with its gaps, can learn more.
+ICU data from the first six hours are sparse and irregular. Some labs are drawn
+once and others not at all, and vital signs are charted at uneven intervals. The
+pattern of measurement is informative in itself: ordering a lactate suggests the
+clinicians were already concerned. Gradient-boosted trees only see this through
+hand-built summaries such as counts, time since the last value and missingness
+flags. I built MAFNet to test whether a model that reads the raw sequence, gaps
+included, can learn more than those summaries.
 
 ## Architecture
 
@@ -37,37 +37,39 @@ flowchart LR
     GRU -. causal states .-> AUX["Auxiliary heads:<br/>masked-value reconstruction,<br/>next-bin measurement forecast"]
 ```
 
-| Part | What it does | Why |
+| Component | Description | Reason |
 |---|---|---|
-| Inputs | Each bin carries the value, an observed mask, hours since the channel was last measured (log-scaled), and a measurement count. | Gives the model the measurement process, not just values. |
-| Input decay | Between measurements, the last value decays toward the training mean at a learned per-channel rate. | A stale value should count for less than a fresh one (GRU-D, Che et al. 2018). |
-| Hidden-state decay | The recurrent state decays with time since the last measurement. | Long gaps weaken the carried-over context. |
-| Transformer + pooling | One self-attention layer over the 24 GRU states, then attention-weighted, last and max pooling. | Lets late events refer back to early ones. |
-| Gated fusion | A softmax gate weighs the temporal, static and aggregate embeddings per patient. | Patients with sparse time series can lean on static data. |
-| Auxiliary heads | Reconstruct randomly hidden values; predict which channels are measured in the next bin. | Self-supervised pretraining signal from unlabeled structure. |
+| Inputs | Each 15-minute bin has the value, an observed mask, the hours since the channel was last measured (log-scaled) and a measurement count. | Gives the model the measurement pattern as well as the values. |
+| Input decay | Between measurements, the last observed value decays toward the training mean at a learned rate per channel. | An old value should count for less than a recent one (GRU-D, Che et al. 2018). |
+| Hidden-state decay | The recurrent state decays with the time since the last measurement. | Reduces the weight of information carried over long gaps. |
+| Transformer and pooling | One self-attention layer over the 24 GRU states, followed by attention, last-state and max pooling. | Lets later bins refer back to earlier ones. |
+| Gated fusion | A softmax gate weights the temporal, static and aggregate embeddings for each patient. | Patients with few measurements can rely more on static data. |
+| Auxiliary heads | Reconstruct randomly hidden values and predict which channels are measured in the next bin. | Provide a self-supervised pretraining task. |
 
-**Training.** 20 epochs of self-supervised pretraining (auxiliary losses only),
-then supervised fine-tuning with class-weighted BCE (positive weight
-√(negatives/positives)) plus small auxiliary terms. AdamW, early stopping on
-validation average precision, then Platt scaling fit on validation logits only.
-Configuration: [`configs/mafnet.yaml`](../configs/mafnet.yaml).
+Training starts with 20 epochs of self-supervised pretraining on the auxiliary
+tasks. Fine-tuning then uses class-weighted binary cross-entropy, with a positive
+weight of √(negatives/positives), plus small auxiliary losses. It uses AdamW and
+early stopping on validation average precision. Probabilities are calibrated with
+Platt scaling fit on validation logits. The settings are in
+[`configs/mafnet.yaml`](../configs/mafnet.yaml).
 
-## Bugs found and fixed in the leakage audit
+## Bugs fixed during the audit
 
-The first version had three defects that tests did not catch. Each now has a
-regression test.
+The first version had three bugs that the tests at the time did not catch. Each
+now has a regression test.
 
-1. **Input decay never learned.** The decay rate was a zero-initialized ReLU
-   with zero gradient at the start, so it stayed at "no decay" forever. It is now
-   a softplus-parameterized positive rate with a nonzero starting value
+1. The input decay never learned. Its rate went through a ReLU initialized at
+   zero, so the gradient was zero and the rate never moved. It is now a positive
+   rate parameterized with softplus and a nonzero starting value
    (`tests/test_mafnet_input_decay.py`).
-2. **The next-bin forecast could see the answer.** The forecast head read the
-   transformer output, and bidirectional attention let bin *t* see bin *t+1*. The
-   head now reads the causal GRU states (`tests/test_mafnet_causal_forecast.py`).
-3. **Hidden values were still visible.** Masking a value for reconstruction
-   zeroed the value and mask but left time-since-measured and counts unchanged,
-   so the model could tell a measurement existed. All four inputs are now
-   corrupted consistently (`tests/test_mafnet_corruption_consistency.py`).
+2. The next-bin forecast could see the bin it was predicting. The forecast head
+   read the transformer output, and bidirectional attention let bin *t* see bin
+   *t+1*. The head now reads the causal GRU states
+   (`tests/test_mafnet_causal_forecast.py`).
+3. Hidden values were still detectable. Masking a value for reconstruction zeroed
+   the value and the mask but kept its time-since-measured and count inputs, so
+   the model could tell a measurement had been there. All four inputs are now
+   masked together (`tests/test_mafnet_corruption_consistency.py`).
 
 ## Results
 
@@ -81,29 +83,30 @@ Mean [min, max] across seeds 1, 2 and 3:
 | MAFNet-Full (+ aggregate) | 0.4816 [0.4774, 0.4847] | 0.7846 [0.7817, 0.7889] | 0.1227 [0.1222, 0.1229] |
 | MAFNet-S (static only) | 0.2733 [0.2732, 0.2735] | 0.6480 [0.6479, 0.6481] | 0.1429 [0.1428, 0.1430] |
 
-Paired bootstrap, 95% intervals:
+Paired bootstrap differences, 95% intervals:
 
-- Temporal branch (MAFNet-T+S − MAFNet-S): **+0.222 AP** [0.184, 0.262].
-- Aggregate branch (MAFNet-Full − MAFNet-T+S): −0.005 AP [−0.025, 0.014], so
-  no measurable gain.
+- Temporal branch (MAFNet-T+S − MAFNet-S): +0.222 AP [0.184, 0.262].
+- Aggregate branch (MAFNet-Full − MAFNet-T+S): −0.005 AP [−0.025, 0.014], so no
+  measurable gain.
 
-In the [bedside ensemble](bedside_benchmark.md), adding MAFNet-T+S to the
-boosted trees and residual MLP moved validation AP from 0.6468 to 0.6479, and
-the final blend gives it a 15% weight.
+In the [bedside ensemble](bedside_benchmark.md), adding MAFNet-T+S to the boosted
+trees and the residual MLP raised validation AP from 0.6468 to 0.6479. The final
+ensemble gives it a 15% weight.
 
-## What this shows
+## Discussion
 
-- **The time series matters.** Static features alone reach AP 0.27; the
-  six-hour sequence lifts that to 0.49.
-- **Engineered summaries capture most of it.** LightGBM on hand-built six-hour
-  summaries matches MAFNet, and adding the same summaries to MAFNet (the
-  aggregate branch) adds nothing.
-- **Richer inputs beat a richer architecture.** The largest later gain came from
-  new clinical inputs (neurologic exams, sedation scores, respiratory support):
-  AP 0.50 → 0.64 with boosted trees. See
-  [`bedside_benchmark.md`](bedside_benchmark.md).
+Static features alone reach an AP of 0.27, and adding the six-hour time series
+brings it to 0.49. However, LightGBM on hand-built
+six-hour summaries does as well as MAFNet, and giving MAFNet those same summaries
+through the aggregate branch adds nothing. On this data, hand-built summaries
+captured most of the information in the sequence.
 
-## Code and further detail
+The largest improvement in the project came later, from adding new clinical
+inputs (neurologic exams, sedation scores, respiratory support) rather than from
+the model. Those inputs raised AP from 0.50 to 0.64 with boosted trees; see
+[bedside_benchmark.md](bedside_benchmark.md).
+
+## Code
 
 - Model: [`src/models/mafnet/model.py`](../src/models/mafnet/model.py)
 - Training and losses: [`src/training/`](../src/training/)

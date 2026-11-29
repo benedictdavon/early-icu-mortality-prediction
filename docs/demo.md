@@ -1,12 +1,12 @@
 # Synthetic CPU demo
 
-The demo runs the whole corrected pipeline on a CPU, using a small synthetic cohort that is
-generated at run time. It needs no patient data.
+The demo runs the full pipeline on a CPU with a small synthetic cohort generated at
+run time, so it needs no patient data.
 
-**The numbers are synthetic and meaningless.** The cohort, outcomes and vitals are generated from a
-seeded random process with a weak built-in signal. The demo checks that the code runs end to end
-and that the reports are written. It does not show how any model performs on ICU patients, and it
-must not be cited as a result.
+The synthetic cohort, outcomes and vital signs come from a seeded random process
+with a weak built-in signal. The demo checks that the code runs end to end and
+writes its reports. Its scores say nothing about performance on real ICU patients
+and should not be quoted as results.
 
 ## Run it
 
@@ -74,8 +74,8 @@ All paths are under the run directory, `results/demo_run` by default.
 | Input validation and split | `corrected_input_validation.json`, `split_manifest_record.json` |
 | Stage records and logs | `stage_records/<stage>.json`, `logs/<command>.log` |
 
-The corrected benchmark report is the one to read. It reports average precision (primary), AUROC,
-Brier score and prevalence per model, then the paired bootstrap differences between models with
+The main output is the corrected benchmark report. It lists average precision, AUROC,
+Brier score and prevalence for each model, then the paired bootstrap differences between models with
 the seed-to-seed range. Each difference is flagged "within seed variance" when it is smaller than
 that range.
 
@@ -91,11 +91,11 @@ that range.
 
 ## Limits
 
-- The demo is for checking that the code runs. Tiny models, two training epochs and 50 bootstrap
-  resamples are not the benchmark settings. Use `configs/pipeline/full.yaml` for real runs.
+- The demo only checks that the code runs. It uses tiny models, two training epochs and 50
+  bootstrap resamples instead of the benchmark settings in `configs/pipeline/full.yaml`.
 - The cohort keeps one ICU stay per subject, so every bootstrap resample is at the stay level.
-  The multi-stay subjects in the synthetic tree exercise the first-stay rule, not patient-level
-  resampling.
-- The test split has only a handful of positive stays, so metric differences are noisy.
+  The synthetic patients with several stays test the first-stay rule; they do not exercise
+  patient-level resampling.
+- The test split has only a few positive stays, so differences between models are noisy.
 - `data/` and `results/` are gitignored. The generator writes only under the directory you pass to
-  `--out`. Do not point the demo profile at real restricted data.
+  `--out`. The demo profile is not meant to be run on real data.
