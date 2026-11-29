@@ -31,9 +31,10 @@ the models.
 - **Statistics, not single numbers.** The corrected benchmark and the bedside
   model families average three training seeds, and model comparisons report
   1,000-sample paired patient bootstrap intervals.
-- **Reproducible.** One command runs the full pipeline. A synthetic demo runs the
-  same pipeline on a CPU in Docker and in CI, and a checkpoint-only replay
-  reproduces the archived ensemble's AP and AUROC exactly.
+- **Reproduced exactly.** Rerunning everything from the published code, from raw
+  data to the medication experiment, matched every reported number bit for bit
+  ([record](docs/reproducibility.md)). A synthetic demo runs the same pipeline
+  on a CPU in Docker and in CI.
 
 ## Results
 
@@ -84,6 +85,7 @@ fresh patient cohort is needed to confirm these numbers.
 | Bedside features, model comparisons and ablations | [bedside_benchmark.md](docs/bedside_benchmark.md) |
 | Medication orders, cohort audit and reproduction | [cohort_admission_reason.md](docs/cohort_admission_reason.md) |
 | Corrected benchmark and tabular model suite | [results_summary.md](docs/results_summary.md) |
+| Reproducibility record | [reproducibility.md](docs/reproducibility.md) |
 | Full methods and results report | [REPORT.md](report/REPORT.md) |
 | MAFNet design, bugs fixed and results | [mafnet.md](docs/mafnet.md) |
 | Evaluation protocol and leakage controls | [evaluation_protocol.md](docs/evaluation_protocol.md), [leakage_checklist.md](docs/leakage_checklist.md) |

@@ -46,7 +46,7 @@ The prior repaired benchmark reported mean test AP 0.4857 and AUROC 0.7852 acros
 
 ## Reproduce the run
 
-Start with the authorized raw tables and the processed artifacts from the **corrected** pipeline, including its split manifest and observation rules. The published June pipeline cannot generate those inputs. The reference MAFNet replay also needs the corrected source checkout, checkpoint, calibrator and config used by that run. The PowerShell commands use empty output directories. For a completed run, use its existing artifacts or choose new output paths.
+Start with the authorized raw tables and the processed artifacts from the corrected pipeline (`python -m pipeline run --profile full`), including its split manifest and observation rules. `ICU_CORRECTED_ROOT` is this checkout. The MAFNet replay also needs that run's checkpoint, calibrator and config. These results were reproduced exactly from commit `18d3288`; see the [reproducibility record](reproducibility.md). The PowerShell commands use empty output directories. For a completed run, use its existing artifacts or choose new output paths.
 
 ```powershell
 $raw = $env:ICU_DATA_DIR
