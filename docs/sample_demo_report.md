@@ -4,7 +4,7 @@
 > by `tools/make_synthetic_mimic.py` from a fixed seed. The scores show that the
 > pipeline runs and writes its report. They say nothing about how any model
 > performs on real ICU patients. Real results are in the
-> [README](../README.md#results-at-a-glance) and the reports it links to.
+> [README](../README.md) and the reports it links to.
 
 | | |
 |---|---|
