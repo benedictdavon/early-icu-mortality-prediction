@@ -90,7 +90,7 @@ The hybrid kept the archived bedside branch and refitted the chart LightGBM, XGB
 
 ## Reproduce the experiments
 
-The runner imports cohort and label code from the corrected checkout and trajectory code from the checkout containing the bedside experiments. Set the three environment variables described in the [README](../README.md#reproduce-the-corrected-benchmark). The matching source snapshots are `562a0b3d71687aa53430fcd0d4af3032b97a5f1c` and `e88130b8a2b3434e2bdf19feaeecfa79d0375860`. The run used Python 3.10.19, pandas 2.3.3, scikit-learn 1.7.2, LightGBM 4.7.0, XGBoost 3.2.0, PyTorch 2.7.1, and PyArrow 25.0.1.
+The runner imports cohort, label and trajectory code from this repository, so `--corrected-root` and `--trajectory-root` both point at this checkout. Set the three environment variables described in the [README](../README.md#reproduce-the-corrected-benchmark). Every result in this report was reproduced exactly from commit `18d3288`; see the [reproducibility record](reproducibility.md). The run used Python 3.10.19, pandas 2.3.3, scikit-learn 1.7.2, LightGBM 4.7.0, XGBoost 3.2.0, PyTorch 2.7.1, and PyArrow 25.0.1.
 
 ```powershell
 $raw = $env:ICU_DATA_DIR
