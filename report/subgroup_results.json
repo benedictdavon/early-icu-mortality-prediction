@@ -1,0 +1,1760 @@
+{
+  "description": "Aggregate subgroup results on the test split. Thresholds were set on validation to flag 80% of deaths. Groups or counts below 10 patients are suppressed.",
+  "n_test": 3331,
+  "n_boot": 1000,
+  "target_sensitivity": 0.8,
+  "provenance": {
+    "bedside_selection_sha256": "a3d70ee8a69f9e2e7d16eee9e7cf1f21f053166c118ec07aa3bf6fe0cb76d70c",
+    "trajectory_selection_sha256": "bc2d5a6a69d4ac66da31999e1a17320b7f6c8ebe75a296896d63e55966456fb0",
+    "validation_sha256": "91a4ebfcb9933650b4a17254d6c3db427832ef3f0a4aba9e780cf21f9da11b0d",
+    "test_sha256": "f88fe7b1aa920664958b75b9d8b1e1de7f59be92dfda7d0d31ceb338dd232ea7"
+  },
+  "models": {
+    "trajectory_hybrid": {
+      "label": "Trajectory hybrid",
+      "threshold": 0.13846223886756642,
+      "rows": [
+        {
+          "variable": "Overall",
+          "group": "All patients",
+          "n": 3331,
+          "deaths": 606,
+          "estimable": true,
+          "auc_roc": 0.8631404608350743,
+          "average_precision": 0.6501037318059056,
+          "brier_score": 0.09945291390526305,
+          "observed_mortality": 0.1819273491444011,
+          "mean_predicted_risk": 0.16840291064671406,
+          "observed_to_expected": 1.0803100044158942,
+          "calibration_slope": 1.0285287434176382,
+          "sensitivity": 0.8168316831683168,
+          "specificity": 0.7596330275229358,
+          "ppv": 0.43043478260869567,
+          "alert_rate": 0.3452416691684179,
+          "auc_roc_vs_comparator": 0.0016447149302086794,
+          "average_precision_vs_comparator": 0.005730702749911387,
+          "auc_roc_ci": [
+            0.847778701457373,
+            0.8787804607035146
+          ],
+          "average_precision_ci": [
+            0.6125960795942501,
+            0.6864536239136714
+          ],
+          "observed_to_expected_ci": [
+            1.0149634038874988,
+            1.1446229319045287
+          ],
+          "calibration_slope_ci": [
+            0.9533419776778286,
+            1.1073709514892272
+          ],
+          "sensitivity_ci": [
+            0.7860483346692183,
+            0.8472941123610191
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.001899963861944484,
+            0.005341733580770713
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.003070018629915122,
+            0.015435422908191792
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 667,
+              "mean_predicted_probability": 0.012056975836846206,
+              "observed_event_rate": 0.01649175412293853
+            },
+            {
+              "bin": 1,
+              "n": 666,
+              "mean_predicted_probability": 0.03548489040344666,
+              "observed_event_rate": 0.03153153153153153
+            },
+            {
+              "bin": 2,
+              "n": 666,
+              "mean_predicted_probability": 0.0789276823386658,
+              "observed_event_rate": 0.08108108108108109
+            },
+            {
+              "bin": 3,
+              "n": 666,
+              "mean_predicted_probability": 0.18130297906458803,
+              "observed_event_rate": 0.23123123123123124
+            },
+            {
+              "bin": 4,
+              "n": 666,
+              "mean_predicted_probability": 0.5344767792458944,
+              "observed_event_rate": 0.5495495495495496
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "<50",
+          "n": 508,
+          "deaths": 39,
+          "estimable": true,
+          "auc_roc": 0.8717948717948717,
+          "average_precision": 0.5485955036920591,
+          "brier_score": 0.04940979734234732,
+          "observed_mortality": 0.07677165354330709,
+          "mean_predicted_risk": 0.08836610872257465,
+          "observed_to_expected": 0.8687907010178716,
+          "calibration_slope": 1.0912369192777867,
+          "sensitivity": 0.6666666666666666,
+          "specificity": 0.8933901918976546,
+          "ppv": 0.34210526315789475,
+          "alert_rate": 0.14960629921259844,
+          "auc_roc_vs_comparator": 0.01257449018643031,
+          "average_precision_vs_comparator": 0.014588773443163228,
+          "auc_roc_ci": [
+            0.7936660134378499,
+            0.9343525068255149
+          ],
+          "average_precision_ci": [
+            0.39512568898505895,
+            0.6979640036866062
+          ],
+          "observed_to_expected_ci": [
+            0.6528094150885256,
+            1.0915349704891946
+          ],
+          "calibration_slope_ci": [
+            0.8493792294526379,
+            1.4116848185231694
+          ],
+          "sensitivity_ci": [
+            0.5237824675324676,
+            0.8182400932400933
+          ],
+          "auc_roc_vs_comparator_ci": [
+            0.00031982942430695593,
+            0.028652010862537235
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.019255577603066776,
+            0.05121068364327048
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 407,
+              "mean_predicted_probability": 0.033388054353728706,
+              "observed_event_rate": 0.02457002457002457
+            },
+            {
+              "bin": 1,
+              "n": 101,
+              "mean_predicted_probability": 0.3099113377138648,
+              "observed_event_rate": 0.2871287128712871
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "50-64",
+          "n": 871,
+          "deaths": 121,
+          "estimable": true,
+          "auc_roc": 0.8555151515151516,
+          "average_precision": 0.5632488055649594,
+          "brier_score": 0.08597591912397322,
+          "observed_mortality": 0.13892078071182548,
+          "mean_predicted_risk": 0.12145980638431028,
+          "observed_to_expected": 1.1437592801051157,
+          "calibration_slope": 1.0133743638417465,
+          "sensitivity": 0.7520661157024794,
+          "specificity": 0.8346666666666667,
+          "ppv": 0.4232558139534884,
+          "alert_rate": 0.2468427095292767,
+          "auc_roc_vs_comparator": -0.0013002754820936602,
+          "average_precision_vs_comparator": -0.014689908740747937,
+          "auc_roc_ci": [
+            0.8181401030762119,
+            0.8904785639099494
+          ],
+          "average_precision_ci": [
+            0.4767734927957773,
+            0.6503082776839282
+          ],
+          "observed_to_expected_ci": [
+            0.9911959746079614,
+            1.3028856414518808
+          ],
+          "calibration_slope_ci": [
+            0.8560891712385925,
+            1.2035429300998763
+          ],
+          "sensitivity_ci": [
+            0.6666666666666666,
+            0.8235411764705882
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.009262067933391358,
+            0.006509649723252048
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.03843773911712176,
+            0.009492856810348914
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 349,
+              "mean_predicted_probability": 0.017833281681551648,
+              "observed_event_rate": 0.02865329512893983
+            },
+            {
+              "bin": 1,
+              "n": 348,
+              "mean_predicted_probability": 0.08313611640267071,
+              "observed_event_rate": 0.08908045977011494
+            },
+            {
+              "bin": 2,
+              "n": 174,
+              "mean_predicted_probability": 0.4059557904927778,
+              "observed_event_rate": 0.45977011494252873
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "65-79",
+          "n": 1134,
+          "deaths": 202,
+          "estimable": true,
+          "auc_roc": 0.8525740449581438,
+          "average_precision": 0.6456294674488398,
+          "brier_score": 0.09878198589227018,
+          "observed_mortality": 0.1781305114638448,
+          "mean_predicted_risk": 0.15831937535983884,
+          "observed_to_expected": 1.1251339961326772,
+          "calibration_slope": 1.0263440111549866,
+          "sensitivity": 0.7871287128712872,
+          "specificity": 0.7671673819742489,
+          "ppv": 0.4228723404255319,
+          "alert_rate": 0.3315696649029982,
+          "auc_roc_vs_comparator": 0.001768792759104132,
+          "average_precision_vs_comparator": 0.00511792740068695,
+          "auc_roc_ci": [
+            0.8224005752665384,
+            0.883716443220885
+          ],
+          "average_precision_ci": [
+            0.579456649019994,
+            0.7100331230615549
+          ],
+          "observed_to_expected_ci": [
+            1.0108384691166417,
+            1.2316099731978571
+          ],
+          "calibration_slope_ci": [
+            0.9000760790539674,
+            1.2034335244890644
+          ],
+          "sensitivity_ci": [
+            0.7314264392324094,
+            0.8457902320082755
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.005104108204358057,
+            0.009594508000971991
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.01114940704025931,
+            0.020950545304589736
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 454,
+              "mean_predicted_probability": 0.02422139288425612,
+              "observed_event_rate": 0.03524229074889868
+            },
+            {
+              "bin": 1,
+              "n": 227,
+              "mean_predicted_probability": 0.07789642595427486,
+              "observed_event_rate": 0.07048458149779736
+            },
+            {
+              "bin": 2,
+              "n": 227,
+              "mean_predicted_probability": 0.16494189400205106,
+              "observed_event_rate": 0.21585903083700442
+            },
+            {
+              "bin": 3,
+              "n": 226,
+              "mean_predicted_probability": 0.5018290294624732,
+              "observed_event_rate": 0.5353982300884956
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "80+",
+          "n": 818,
+          "deaths": 244,
+          "estimable": true,
+          "auc_roc": 0.8274690123950419,
+          "average_precision": 0.709357137292481,
+          "brier_score": 0.14581134671112925,
+          "observed_mortality": 0.2982885085574572,
+          "mean_predicted_risk": 0.2820714536850187,
+          "observed_to_expected": 1.0574927191694756,
+          "calibration_slope": 1.0225416256855493,
+          "sensitivity": 0.8975409836065574,
+          "specificity": 0.5400696864111498,
+          "ppv": 0.453416149068323,
+          "alert_rate": 0.5904645476772616,
+          "auc_roc_vs_comparator": 0.004769520763123203,
+          "average_precision_vs_comparator": 0.01251611392383356,
+          "auc_roc_ci": [
+            0.7974243294376727,
+            0.8552552844487508
+          ],
+          "average_precision_ci": [
+            0.6574449072511408,
+            0.7630501811813042
+          ],
+          "observed_to_expected_ci": [
+            0.971522480969644,
+            1.1515137946283047
+          ],
+          "calibration_slope_ci": [
+            0.894008342134434,
+            1.1706615037223493
+          ],
+          "sensitivity_ci": [
+            0.8583543156890797,
+            0.9321343402225756
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.0041729037723687605,
+            0.012882392948360842
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.002181450916395166,
+            0.028117136619829668
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 328,
+              "mean_predicted_probability": 0.06940574172118273,
+              "observed_event_rate": 0.07621951219512195
+            },
+            {
+              "bin": 1,
+              "n": 164,
+              "mean_predicted_probability": 0.19998658577010908,
+              "observed_event_rate": 0.24390243902439024
+            },
+            {
+              "bin": 2,
+              "n": 163,
+              "mean_predicted_probability": 0.3833558111726038,
+              "observed_event_rate": 0.37423312883435583
+            },
+            {
+              "bin": 3,
+              "n": 163,
+              "mean_predicted_probability": 0.6913163714255522,
+              "observed_event_rate": 0.7239263803680982
+            }
+          ]
+        },
+        {
+          "variable": "Sex",
+          "group": "Female",
+          "n": 1528,
+          "deaths": 304,
+          "estimable": true,
+          "auc_roc": 0.8522800567595459,
+          "average_precision": 0.6638805845424063,
+          "brier_score": 0.10615734877901903,
+          "observed_mortality": 0.19895287958115182,
+          "mean_predicted_risk": 0.18833740022925075,
+          "observed_to_expected": 1.0563641599543137,
+          "calibration_slope": 1.0150413279760455,
+          "sensitivity": 0.8355263157894737,
+          "specificity": 0.7197712418300654,
+          "ppv": 0.42546063651591287,
+          "alert_rate": 0.39070680628272253,
+          "auc_roc_vs_comparator": 0.00206935844513223,
+          "average_precision_vs_comparator": 0.007311009415889469,
+          "auc_roc_ci": [
+            0.8275864326427672,
+            0.8778667081053824
+          ],
+          "average_precision_ci": [
+            0.6097562351151601,
+            0.7149750777106864
+          ],
+          "observed_to_expected_ci": [
+            0.967491690343507,
+            1.144825911222053
+          ],
+          "calibration_slope_ci": [
+            0.910566669742955,
+            1.1521013211611166
+          ],
+          "sensitivity_ci": [
+            0.7951279663355408,
+            0.8794918566775244
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.003786207828926913,
+            0.0076271328235776766
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.005187921014149258,
+            0.020294511045957014
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 612,
+              "mean_predicted_probability": 0.029641133659090126,
+              "observed_event_rate": 0.03758169934640523
+            },
+            {
+              "bin": 1,
+              "n": 306,
+              "mean_predicted_probability": 0.09462035597135357,
+              "observed_event_rate": 0.08496732026143791
+            },
+            {
+              "bin": 2,
+              "n": 305,
+              "mean_predicted_probability": 0.21698224481201261,
+              "observed_event_rate": 0.2721311475409836
+            },
+            {
+              "bin": 3,
+              "n": 305,
+              "mean_predicted_probability": 0.572150033298472,
+              "observed_event_rate": 0.5639344262295082
+            }
+          ]
+        },
+        {
+          "variable": "Sex",
+          "group": "Male",
+          "n": 1803,
+          "deaths": 302,
+          "estimable": true,
+          "auc_roc": 0.872539719657094,
+          "average_precision": 0.6369567171167273,
+          "brier_score": 0.09377106338551867,
+          "observed_mortality": 0.1674986134220743,
+          "mean_predicted_risk": 0.15150890061780892,
+          "observed_to_expected": 1.1055364585121008,
+          "calibration_slope": 1.0455761835200768,
+          "sensitivity": 0.7980132450331126,
+          "specificity": 0.7921385742838108,
+          "ppv": 0.4358047016274864,
+          "alert_rate": 0.3067110371602884,
+          "auc_roc_vs_comparator": 0.0011559622503320988,
+          "average_precision_vs_comparator": 0.002174102790703958,
+          "auc_roc_ci": [
+            0.8506576812695423,
+            0.8919323588519215
+          ],
+          "average_precision_ci": [
+            0.5856550837163275,
+            0.6897066755316931
+          ],
+          "observed_to_expected_ci": [
+            1.0110779642932983,
+            1.2040043825699243
+          ],
+          "calibration_slope_ci": [
+            0.946346039602907,
+            1.163483313086792
+          ],
+          "sensitivity_ci": [
+            0.7516556291390728,
+            0.8415501673406777
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.003827085600053989,
+            0.00633606341558302
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.010333361213220853,
+            0.0157450919904549
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 722,
+              "mean_predicted_probability": 0.019945342634668812,
+              "observed_event_rate": 0.01662049861495845
+            },
+            {
+              "bin": 1,
+              "n": 361,
+              "mean_predicted_probability": 0.06730748436057615,
+              "observed_event_rate": 0.06925207756232687
+            },
+            {
+              "bin": 2,
+              "n": 360,
+              "mean_predicted_probability": 0.15428819558508095,
+              "observed_event_rate": 0.2111111111111111
+            },
+            {
+              "bin": 3,
+              "n": 360,
+              "mean_predicted_probability": 0.49702293935244857,
+              "observed_event_rate": 0.525
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "MICU",
+          "n": 637,
+          "deaths": 132,
+          "estimable": true,
+          "auc_roc": 0.8165616561656166,
+          "average_precision": 0.611086978856232,
+          "brier_score": 0.12171010871358523,
+          "observed_mortality": 0.20722135007849293,
+          "mean_predicted_risk": 0.18078006150295933,
+          "observed_to_expected": 1.1462621948223022,
+          "calibration_slope": 1.016603099557813,
+          "sensitivity": 0.7803030303030303,
+          "specificity": 0.6811881188118812,
+          "ppv": 0.39015151515151514,
+          "alert_rate": 0.41444270015698587,
+          "auc_roc_vs_comparator": 0.004605460546054707,
+          "average_precision_vs_comparator": 0.006985463603764175,
+          "auc_roc_ci": [
+            0.7743106869938472,
+            0.8552179561900773
+          ],
+          "average_precision_ci": [
+            0.5239292698236582,
+            0.6860398731592983
+          ],
+          "observed_to_expected_ci": [
+            1.0016337747753568,
+            1.3031653968586854
+          ],
+          "calibration_slope_ci": [
+            0.8355331342218218,
+            1.2217174993143856
+          ],
+          "sensitivity_ci": [
+            0.7063375350140056,
+            0.8549860913442877
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.007228800430808282,
+            0.01712362331560255
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.013965134287975176,
+            0.02849498161804619
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 256,
+              "mean_predicted_probability": 0.03842885018668228,
+              "observed_event_rate": 0.04296875
+            },
+            {
+              "bin": 1,
+              "n": 127,
+              "mean_predicted_probability": 0.10869376648034391,
+              "observed_event_rate": 0.14960629921259844
+            },
+            {
+              "bin": 2,
+              "n": 127,
+              "mean_predicted_probability": 0.21442511850032184,
+              "observed_event_rate": 0.2755905511811024
+            },
+            {
+              "bin": 3,
+              "n": 127,
+              "mean_predicted_probability": 0.5061654735200779,
+              "observed_event_rate": 0.5275590551181102
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "MICU/SICU",
+          "n": 560,
+          "deaths": 126,
+          "estimable": true,
+          "auc_roc": 0.8459878575085948,
+          "average_precision": 0.649529298038461,
+          "brier_score": 0.1249205589045565,
+          "observed_mortality": 0.225,
+          "mean_predicted_risk": 0.2137569201534177,
+          "observed_to_expected": 1.0525975011172173,
+          "calibration_slope": 1.0957101162809353,
+          "sensitivity": 0.8888888888888888,
+          "specificity": 0.652073732718894,
+          "ppv": 0.42585551330798477,
+          "alert_rate": 0.46964285714285714,
+          "auc_roc_vs_comparator": 0.007296466973886417,
+          "average_precision_vs_comparator": 0.012767012136890243,
+          "auc_roc_ci": [
+            0.81090350457524,
+            0.8814156809269729
+          ],
+          "average_precision_ci": [
+            0.5734854040590519,
+            0.720630344429114
+          ],
+          "observed_to_expected_ci": [
+            0.9249893799947548,
+            1.18790158262151
+          ],
+          "calibration_slope_ci": [
+            0.9384127966796828,
+            1.284455150882524
+          ],
+          "sensitivity_ci": [
+            0.8301703963726781,
+            0.9401741293532339
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.0015953252032519627,
+            0.016603842069818187
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.008750720610655622,
+            0.032399637469758345
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 336,
+              "mean_predicted_probability": 0.0763123430361486,
+              "observed_event_rate": 0.06845238095238096
+            },
+            {
+              "bin": 1,
+              "n": 112,
+              "mean_predicted_probability": 0.2569223510099901,
+              "observed_event_rate": 0.375
+            },
+            {
+              "bin": 2,
+              "n": 112,
+              "mean_predicted_probability": 0.5829252206486527,
+              "observed_event_rate": 0.5446428571428571
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "SICU",
+          "n": 528,
+          "deaths": 125,
+          "estimable": true,
+          "auc_roc": 0.8729528535980148,
+          "average_precision": 0.7553766621567343,
+          "brier_score": 0.10896132754325716,
+          "observed_mortality": 0.23674242424242425,
+          "mean_predicted_risk": 0.20429186943976202,
+          "observed_to_expected": 1.1588440836713312,
+          "calibration_slope": 1.056329699974332,
+          "sensitivity": 0.864,
+          "specificity": 0.7642679900744417,
+          "ppv": 0.5320197044334976,
+          "alert_rate": 0.38446969696969696,
+          "auc_roc_vs_comparator": -0.0019255583126551734,
+          "average_precision_vs_comparator": 0.01522978367371508,
+          "auc_roc_ci": [
+            0.8332952264241865,
+            0.9089239215801815
+          ],
+          "average_precision_ci": [
+            0.6839744496283564,
+            0.8183480173034141
+          ],
+          "observed_to_expected_ci": [
+            1.019215777511322,
+            1.3036000119422115
+          ],
+          "calibration_slope_ci": [
+            0.8762395978699262,
+            1.2609009442944994
+          ],
+          "sensitivity_ci": [
+            0.8,
+            0.9236641221374046
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.01050512021185652,
+            0.006265126236203638
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.008413881878552082,
+            0.03806787135302632
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 318,
+              "mean_predicted_probability": 0.04908838979373133,
+              "observed_event_rate": 0.050314465408805034
+            },
+            {
+              "bin": 1,
+              "n": 105,
+              "mean_predicted_probability": 0.24156075316051395,
+              "observed_event_rate": 0.34285714285714286
+            },
+            {
+              "bin": 2,
+              "n": 105,
+              "mean_predicted_probability": 0.6370678097898457,
+              "observed_event_rate": 0.6952380952380952
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "TSICU",
+          "n": 424,
+          "deaths": 77,
+          "estimable": true,
+          "auc_roc": 0.8104345222500842,
+          "average_precision": 0.5907120813835472,
+          "brier_score": 0.1078138189325824,
+          "observed_mortality": 0.18160377358490565,
+          "mean_predicted_risk": 0.17944506914940841,
+          "observed_to_expected": 1.012029889958692,
+          "calibration_slope": 0.8590596923790706,
+          "sensitivity": 0.7792207792207793,
+          "specificity": 0.7175792507204611,
+          "ppv": 0.379746835443038,
+          "alert_rate": 0.37264150943396224,
+          "auc_roc_vs_comparator": 0.0026198585276394626,
+          "average_precision_vs_comparator": 0.005209391512456696,
+          "auc_roc_ci": [
+            0.7467391905414916,
+            0.869775703187678
+          ],
+          "average_precision_ci": [
+            0.480956036269067,
+            0.6969768924186894
+          ],
+          "observed_to_expected_ci": [
+            0.8327380942812578,
+            1.2013956824368408
+          ],
+          "calibration_slope_ci": [
+            0.6637308865288565,
+            1.114916316298694
+          ],
+          "sensitivity_ci": [
+            0.6805416666666667,
+            0.871437728937729
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.010693995808241185,
+            0.017266974277327814
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.015873303143269738,
+            0.02759758600711585
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 255,
+              "mean_predicted_probability": 0.05381367664029575,
+              "observed_event_rate": 0.06274509803921569
+            },
+            {
+              "bin": 1,
+              "n": 85,
+              "mean_predicted_probability": 0.18960178700503738,
+              "observed_event_rate": 0.21176470588235294
+            },
+            {
+              "bin": 2,
+              "n": 84,
+              "mean_predicted_probability": 0.5505484509600663,
+              "observed_event_rate": 0.5119047619047619
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "CVICU",
+          "n": 592,
+          "deaths": 35,
+          "estimable": true,
+          "auc_roc": 0.8802769941010516,
+          "average_precision": 0.44504123537614776,
+          "brier_score": 0.043213653058225276,
+          "observed_mortality": 0.05912162162162162,
+          "mean_predicted_risk": 0.05017862130288848,
+          "observed_to_expected": 1.1782233167537894,
+          "calibration_slope": 0.9911574174314413,
+          "sensitivity": 0.45714285714285713,
+          "specificity": 0.9497307001795332,
+          "ppv": 0.36363636363636365,
+          "alert_rate": 0.07432432432432433,
+          "auc_roc_vs_comparator": -0.01041292639138236,
+          "average_precision_vs_comparator": -0.0039002022327191965,
+          "auc_roc_ci": [
+            0.821192907295434,
+            0.9366729331375901
+          ],
+          "average_precision_ci": [
+            0.29596638369476763,
+            0.6041590259283454
+          ],
+          "observed_to_expected_ci": [
+            0.8418500105005078,
+            1.5323684945394602
+          ],
+          "calibration_slope_ci": [
+            0.8022095083248398,
+            1.2573852465898967
+          ],
+          "sensitivity_ci": [
+            0.29727227227227226,
+            0.6216216216216216
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.022576663491417254,
+            0.0004922313104123895
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.045263721737319206,
+            0.03984151181440427
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "CCU",
+          "n": 358,
+          "deaths": 68,
+          "estimable": true,
+          "auc_roc": 0.894421906693712,
+          "average_precision": 0.6801742312764731,
+          "brier_score": 0.09735153328971943,
+          "observed_mortality": 0.18994413407821228,
+          "mean_predicted_risk": 0.20067941639226347,
+          "observed_to_expected": 0.946505314261692,
+          "calibration_slope": 1.2677728112583688,
+          "sensitivity": null,
+          "specificity": null,
+          "ppv": null,
+          "alert_rate": null,
+          "auc_roc_vs_comparator": 0.007555780933062861,
+          "average_precision_vs_comparator": -0.0009146750848344487,
+          "auc_roc_ci": [
+            0.8566253340667225,
+            0.9275030679885592
+          ],
+          "average_precision_ci": [
+            0.5720423405582519,
+            0.7855947711879532
+          ],
+          "observed_to_expected_ci": [
+            0.7812147834240514,
+            1.1174309860130547
+          ],
+          "calibration_slope_ci": [
+            1.011672317796456,
+            1.6329255889848053
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.005198905149009847,
+            0.021704797024426303
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.029710967949997214,
+            0.030188047373187806
+          ],
+          "note": "screening counts below 10; screening metrics not reported",
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 287,
+              "mean_predicted_probability": 0.1076265982446353,
+              "observed_event_rate": 0.09407665505226481
+            },
+            {
+              "bin": 1,
+              "n": 71,
+              "mean_predicted_probability": 0.5768224982002818,
+              "observed_event_rate": 0.5774647887323944
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "Neuro SICU",
+          "n": 107,
+          "deaths": 37,
+          "estimable": true,
+          "auc_roc": 0.8347490347490347,
+          "average_precision": 0.7634649274053005,
+          "brier_score": 0.1504399363457035,
+          "observed_mortality": 0.34579439252336447,
+          "mean_predicted_risk": 0.3078417408656051,
+          "observed_to_expected": 1.123286242960562,
+          "calibration_slope": 0.8187110190758886,
+          "sensitivity": null,
+          "specificity": null,
+          "ppv": null,
+          "alert_rate": null,
+          "auc_roc_vs_comparator": 0.011969111969111879,
+          "average_precision_vs_comparator": 0.005620607810251643,
+          "auc_roc_ci": [
+            0.7441447223095089,
+            0.9183370388487708
+          ],
+          "average_precision_ci": [
+            0.6236109285476835,
+            0.8806172397326302
+          ],
+          "observed_to_expected_ci": [
+            0.8907360030183685,
+            1.3711202145414445
+          ],
+          "calibration_slope_ci": [
+            0.5308072335487012,
+            1.341484152190341
+          ],
+          "auc_roc_vs_comparator_ci": [
+            -0.012743292743292736,
+            0.0379502477829942
+          ],
+          "average_precision_vs_comparator_ci": [
+            -0.034612692327945144,
+            0.04481526263381694
+          ],
+          "note": "screening counts below 10; screening metrics not reported"
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "Neuro intermediate/stepdown",
+          "n": 125,
+          "deaths": null,
+          "estimable": false,
+          "note": "fewer than 10 deaths or survivors; metrics not reported"
+        }
+      ]
+    },
+    "bedside_ensemble": {
+      "label": "Bedside ensemble",
+      "threshold": 0.14303702466063864,
+      "rows": [
+        {
+          "variable": "Overall",
+          "group": "All patients",
+          "n": 3331,
+          "deaths": 606,
+          "estimable": true,
+          "auc_roc": 0.8614957459048657,
+          "average_precision": 0.6443730290559943,
+          "brier_score": 0.10069901472678068,
+          "observed_mortality": 0.1819273491444011,
+          "mean_predicted_risk": 0.17297438019516234,
+          "observed_to_expected": 1.0517589306528363,
+          "calibration_slope": 1.1041685151544773,
+          "sensitivity": 0.8250825082508251,
+          "specificity": 0.7350458715596331,
+          "ppv": 0.40916530278232405,
+          "alert_rate": 0.3668567997598319,
+          "auc_roc_ci": [
+            0.8460602850820105,
+            0.8773350309645241
+          ],
+          "average_precision_ci": [
+            0.6066419338035948,
+            0.6806344557549034
+          ],
+          "observed_to_expected_ci": [
+            0.9896857545594732,
+            1.1117163683404578
+          ],
+          "calibration_slope_ci": [
+            1.0230977533417633,
+            1.1893572155422962
+          ],
+          "sensitivity_ci": [
+            0.7953283511064004,
+            0.8535794001866808
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 667,
+              "mean_predicted_probability": 0.014583579491946804,
+              "observed_event_rate": 0.01649175412293853
+            },
+            {
+              "bin": 1,
+              "n": 666,
+              "mean_predicted_probability": 0.04245129558256355,
+              "observed_event_rate": 0.036036036036036036
+            },
+            {
+              "bin": 2,
+              "n": 666,
+              "mean_predicted_probability": 0.09162226649173377,
+              "observed_event_rate": 0.07657657657657657
+            },
+            {
+              "bin": 3,
+              "n": 666,
+              "mean_predicted_probability": 0.19491155425316806,
+              "observed_event_rate": 0.23423423423423423
+            },
+            {
+              "bin": 4,
+              "n": 666,
+              "mean_predicted_probability": 0.5215410291814795,
+              "observed_event_rate": 0.5465465465465466
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "<50",
+          "n": 508,
+          "deaths": 39,
+          "estimable": true,
+          "auc_roc": 0.8592203816084414,
+          "average_precision": 0.5340067302488959,
+          "brier_score": 0.05089520908013712,
+          "observed_mortality": 0.07677165354330709,
+          "mean_predicted_risk": 0.09133319360107899,
+          "observed_to_expected": 0.8405668357402114,
+          "calibration_slope": 1.123399588055404,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8891257995735607,
+          "ppv": 0.34177215189873417,
+          "alert_rate": 0.15551181102362205,
+          "auc_roc_ci": [
+            0.7762434753544362,
+            0.9243582933351405
+          ],
+          "average_precision_ci": [
+            0.3691461981240444,
+            0.6847320920010953
+          ],
+          "observed_to_expected_ci": [
+            0.6306674662686778,
+            1.0568550622149016
+          ],
+          "calibration_slope_ci": [
+            0.8613559478132483,
+            1.4774488385823448
+          ],
+          "sensitivity_ci": [
+            0.5454545454545454,
+            0.8421463815789473
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "50-64",
+          "n": 871,
+          "deaths": 121,
+          "estimable": true,
+          "auc_roc": 0.8568154269972452,
+          "average_precision": 0.5779387143057073,
+          "brier_score": 0.08555690750753925,
+          "observed_mortality": 0.13892078071182548,
+          "mean_predicted_risk": 0.123482230896448,
+          "observed_to_expected": 1.1250264892632547,
+          "calibration_slope": 1.089491825964377,
+          "sensitivity": 0.7520661157024794,
+          "specificity": 0.828,
+          "ppv": 0.41363636363636364,
+          "alert_rate": 0.2525832376578645,
+          "auc_roc_ci": [
+            0.8184064977903694,
+            0.8918382373070435
+          ],
+          "average_precision_ci": [
+            0.49465864591585823,
+            0.6679662795025515
+          ],
+          "observed_to_expected_ci": [
+            0.9775898768141812,
+            1.284154274618366
+          ],
+          "calibration_slope_ci": [
+            0.9253397355081671,
+            1.2953369370044574
+          ],
+          "sensitivity_ci": [
+            0.67158803440425,
+            0.8254230617866981
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 523,
+              "mean_predicted_probability": 0.0333514898403198,
+              "observed_event_rate": 0.036328871892925434
+            },
+            {
+              "bin": 1,
+              "n": 174,
+              "mean_predicted_probability": 0.1203321497949804,
+              "observed_event_rate": 0.11494252873563218
+            },
+            {
+              "bin": 2,
+              "n": 174,
+              "mean_predicted_probability": 0.3975425279309906,
+              "observed_event_rate": 0.47126436781609193
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "65-79",
+          "n": 1134,
+          "deaths": 202,
+          "estimable": true,
+          "auc_roc": 0.8508052521990397,
+          "average_precision": 0.6405115400481528,
+          "brier_score": 0.09980105574922306,
+          "observed_mortality": 0.1781305114638448,
+          "mean_predicted_risk": 0.16569702755160065,
+          "observed_to_expected": 1.0750374590055465,
+          "calibration_slope": 1.1175135833415613,
+          "sensitivity": 0.7871287128712872,
+          "specificity": 0.7381974248927039,
+          "ppv": 0.3945409429280397,
+          "alert_rate": 0.35537918871252205,
+          "auc_roc_ci": [
+            0.8203555437367755,
+            0.8818413760500158
+          ],
+          "average_precision_ci": [
+            0.5724792215729478,
+            0.7075281166716502
+          ],
+          "observed_to_expected_ci": [
+            0.965963186017333,
+            1.1767533803291288
+          ],
+          "calibration_slope_ci": [
+            0.9722210813129581,
+            1.3066687135896453
+          ],
+          "sensitivity_ci": [
+            0.7299839449541284,
+            0.8471689734290577
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 454,
+              "mean_predicted_probability": 0.03054789070431215,
+              "observed_event_rate": 0.03303964757709251
+            },
+            {
+              "bin": 1,
+              "n": 227,
+              "mean_predicted_probability": 0.09290972717520322,
+              "observed_event_rate": 0.10572687224669604
+            },
+            {
+              "bin": 2,
+              "n": 227,
+              "mean_predicted_probability": 0.1837779433638241,
+              "observed_event_rate": 0.15859030837004406
+            },
+            {
+              "bin": 3,
+              "n": 226,
+              "mean_predicted_probability": 0.49213975951946104,
+              "observed_event_rate": 0.5619469026548672
+            }
+          ]
+        },
+        {
+          "variable": "Age group",
+          "group": "80+",
+          "n": 818,
+          "deaths": 244,
+          "estimable": true,
+          "auc_roc": 0.8226994916319187,
+          "average_precision": 0.6968410233686474,
+          "brier_score": 0.14899656257152952,
+          "observed_mortality": 0.2982885085574572,
+          "mean_predicted_risk": 0.2864632588342497,
+          "observed_to_expected": 1.0412801619702639,
+          "calibration_slope": 1.1124284487423006,
+          "sensitivity": 0.9139344262295082,
+          "specificity": 0.48257839721254353,
+          "ppv": 0.4288461538461538,
+          "alert_rate": 0.6356968215158925,
+          "auc_roc_ci": [
+            0.7916809057741875,
+            0.8500391126144942
+          ],
+          "average_precision_ci": [
+            0.6441988632527692,
+            0.7534993451494131
+          ],
+          "observed_to_expected_ci": [
+            0.9532249433351431,
+            1.1322738264916095
+          ],
+          "calibration_slope_ci": [
+            0.9696485280748925,
+            1.2785150578242237
+          ],
+          "sensitivity_ci": [
+            0.8744930508088403,
+            0.9458361486486486
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 328,
+              "mean_predicted_probability": 0.08418100319311815,
+              "observed_event_rate": 0.08536585365853659
+            },
+            {
+              "bin": 1,
+              "n": 164,
+              "mean_predicted_probability": 0.21407802970998116,
+              "observed_event_rate": 0.25609756097560976
+            },
+            {
+              "bin": 2,
+              "n": 163,
+              "mean_predicted_probability": 0.3872500629373892,
+              "observed_event_rate": 0.3558282208588957
+            },
+            {
+              "bin": 3,
+              "n": 163,
+              "mean_predicted_probability": 0.6655522671646761,
+              "observed_event_rate": 0.7116564417177914
+            }
+          ]
+        },
+        {
+          "variable": "Sex",
+          "group": "Female",
+          "n": 1528,
+          "deaths": 304,
+          "estimable": true,
+          "auc_roc": 0.8502106983144136,
+          "average_precision": 0.6565695751265168,
+          "brier_score": 0.10804565346354524,
+          "observed_mortality": 0.19895287958115182,
+          "mean_predicted_risk": 0.1917010529450185,
+          "observed_to_expected": 1.037828830487505,
+          "calibration_slope": 1.0883883465005315,
+          "sensitivity": 0.8322368421052632,
+          "specificity": 0.6936274509803921,
+          "ppv": 0.4028662420382166,
+          "alert_rate": 0.4109947643979058,
+          "auc_roc_ci": [
+            0.8258933950501429,
+            0.8758374534572557
+          ],
+          "average_precision_ci": [
+            0.6041520773559501,
+            0.7104304857324869
+          ],
+          "observed_to_expected_ci": [
+            0.9507019592246864,
+            1.1262593396943763
+          ],
+          "calibration_slope_ci": [
+            0.973097643892169,
+            1.2343555954195278
+          ],
+          "sensitivity_ci": [
+            0.7909853784652819,
+            0.8762315453276365
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 612,
+              "mean_predicted_probability": 0.035843938369420694,
+              "observed_event_rate": 0.04084967320261438
+            },
+            {
+              "bin": 1,
+              "n": 306,
+              "mean_predicted_probability": 0.10759770157432051,
+              "observed_event_rate": 0.09803921568627451
+            },
+            {
+              "bin": 2,
+              "n": 305,
+              "mean_predicted_probability": 0.22594016585670537,
+              "observed_event_rate": 0.24262295081967214
+            },
+            {
+              "bin": 3,
+              "n": 305,
+              "mean_predicted_probability": 0.5545772831143135,
+              "observed_event_rate": 0.5737704918032787
+            }
+          ]
+        },
+        {
+          "variable": "Sex",
+          "group": "Male",
+          "n": 1803,
+          "deaths": 302,
+          "estimable": true,
+          "auc_roc": 0.8713837574067619,
+          "average_precision": 0.6347826143260233,
+          "brier_score": 0.0944729115710534,
+          "observed_mortality": 0.1674986134220743,
+          "mean_predicted_risk": 0.1571039664615072,
+          "observed_to_expected": 1.0661641280910241,
+          "calibration_slope": 1.1222028064320106,
+          "sensitivity": 0.8178807947019867,
+          "specificity": 0.7688207861425717,
+          "ppv": 0.4158249158249158,
+          "alert_rate": 0.32945091514143093,
+          "auc_roc_ci": [
+            0.8499374086251474,
+            0.8911314688914151
+          ],
+          "average_precision_ci": [
+            0.585501793049426,
+            0.6854440557847368
+          ],
+          "observed_to_expected_ci": [
+            0.9740565063257849,
+            1.1586411315960867
+          ],
+          "calibration_slope_ci": [
+            1.0152068383980697,
+            1.2521807060973535
+          ],
+          "sensitivity_ci": [
+            0.7712009680028307,
+            0.8576066543831053
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 722,
+              "mean_predicted_probability": 0.02374525834144199,
+              "observed_event_rate": 0.01662049861495845
+            },
+            {
+              "bin": 1,
+              "n": 361,
+              "mean_predicted_probability": 0.07915863227409724,
+              "observed_event_rate": 0.06371191135734072
+            },
+            {
+              "bin": 2,
+              "n": 360,
+              "mean_predicted_probability": 0.17000515131856264,
+              "observed_event_rate": 0.21666666666666667
+            },
+            {
+              "bin": 3,
+              "n": 360,
+              "mean_predicted_probability": 0.4898229285609574,
+              "observed_event_rate": 0.525
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "MICU",
+          "n": 637,
+          "deaths": 132,
+          "estimable": true,
+          "auc_roc": 0.8119561956195619,
+          "average_precision": 0.6041015152524678,
+          "brier_score": 0.12299410964457932,
+          "observed_mortality": 0.20722135007849293,
+          "mean_predicted_risk": 0.18488768604735528,
+          "observed_to_expected": 1.120795843728702,
+          "calibration_slope": 1.0985279697128394,
+          "sensitivity": 0.7954545454545454,
+          "specificity": 0.6594059405940594,
+          "ppv": 0.37906137184115524,
+          "alert_rate": 0.434850863422292,
+          "auc_roc_ci": [
+            0.770812069516383,
+            0.8501218051633104
+          ],
+          "average_precision_ci": [
+            0.5162200134462296,
+            0.6784370830309179
+          ],
+          "observed_to_expected_ci": [
+            0.9825512558343178,
+            1.2711360007754469
+          ],
+          "calibration_slope_ci": [
+            0.9083790728475596,
+            1.3168484937347136
+          ],
+          "sensitivity_ci": [
+            0.7226890756302521,
+            0.8655493540699862
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 256,
+              "mean_predicted_probability": 0.04705440642712676,
+              "observed_event_rate": 0.05078125
+            },
+            {
+              "bin": 1,
+              "n": 127,
+              "mean_predicted_probability": 0.12150782322492044,
+              "observed_event_rate": 0.16535433070866143
+            },
+            {
+              "bin": 2,
+              "n": 127,
+              "mean_predicted_probability": 0.22167566325766336,
+              "observed_event_rate": 0.25196850393700787
+            },
+            {
+              "bin": 3,
+              "n": 127,
+              "mean_predicted_probability": 0.48931673372860407,
+              "observed_event_rate": 0.5196850393700787
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "MICU/SICU",
+          "n": 560,
+          "deaths": 126,
+          "estimable": true,
+          "auc_roc": 0.8386913905347084,
+          "average_precision": 0.6367622859015708,
+          "brier_score": 0.1269338386428371,
+          "observed_mortality": 0.225,
+          "mean_predicted_risk": 0.21985150289948757,
+          "observed_to_expected": 1.0234180664339887,
+          "calibration_slope": 1.1244632503822274,
+          "sensitivity": 0.873015873015873,
+          "specificity": 0.6221198156682027,
+          "ppv": 0.40145985401459855,
+          "alert_rate": 0.48928571428571427,
+          "auc_roc_ci": [
+            0.8006349456307403,
+            0.8748012423400379
+          ],
+          "average_precision_ci": [
+            0.5603544838498411,
+            0.714449512981119
+          ],
+          "observed_to_expected_ci": [
+            0.8956578497587572,
+            1.1527623903914488
+          ],
+          "calibration_slope_ci": [
+            0.9571649094368815,
+            1.3409607889130317
+          ],
+          "sensitivity_ci": [
+            0.8142643923240939,
+            0.9285714285714286
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 336,
+              "mean_predicted_probability": 0.08476347817188372,
+              "observed_event_rate": 0.06845238095238096
+            },
+            {
+              "bin": 1,
+              "n": 112,
+              "mean_predicted_probability": 0.26963902731522793,
+              "observed_event_rate": 0.4017857142857143
+            },
+            {
+              "bin": 2,
+              "n": 112,
+              "mean_predicted_probability": 0.5753280526665588,
+              "observed_event_rate": 0.5178571428571429
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "SICU",
+          "n": 528,
+          "deaths": 125,
+          "estimable": true,
+          "auc_roc": 0.87487841191067,
+          "average_precision": 0.7401468784830192,
+          "brier_score": 0.11075616589014768,
+          "observed_mortality": 0.23674242424242425,
+          "mean_predicted_risk": 0.2067139991563151,
+          "observed_to_expected": 1.1452655611553524,
+          "calibration_slope": 1.1714734230151522,
+          "sensitivity": 0.856,
+          "specificity": 0.7270471464019851,
+          "ppv": 0.4930875576036866,
+          "alert_rate": 0.4109848484848485,
+          "auc_roc_ci": [
+            0.8341668295927647,
+            0.9087600953388203
+          ],
+          "average_precision_ci": [
+            0.6647626181655548,
+            0.8073074365849041
+          ],
+          "observed_to_expected_ci": [
+            1.0070495861903228,
+            1.2852959519284235
+          ],
+          "calibration_slope_ci": [
+            0.9693795258513632,
+            1.4118998741696283
+          ],
+          "sensitivity_ci": [
+            0.7916576086956522,
+            0.916030534351145
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 318,
+              "mean_predicted_probability": 0.0587518556052962,
+              "observed_event_rate": 0.06289308176100629
+            },
+            {
+              "bin": 1,
+              "n": 105,
+              "mean_predicted_probability": 0.25504612921991915,
+              "observed_event_rate": 0.29523809523809524
+            },
+            {
+              "bin": 2,
+              "n": 105,
+              "mean_predicted_probability": 0.6064957895615111,
+              "observed_event_rate": 0.7047619047619048
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "TSICU",
+          "n": 424,
+          "deaths": 77,
+          "estimable": true,
+          "auc_roc": 0.8078146637224447,
+          "average_precision": 0.5855026898710906,
+          "brier_score": 0.10861219647074521,
+          "observed_mortality": 0.18160377358490565,
+          "mean_predicted_risk": 0.1810767302846925,
+          "observed_to_expected": 1.0029106075605878,
+          "calibration_slope": 0.9301425171972579,
+          "sensitivity": 0.7792207792207793,
+          "specificity": 0.6945244956772334,
+          "ppv": 0.3614457831325301,
+          "alert_rate": 0.3915094339622642,
+          "auc_roc_ci": [
+            0.7473557434119886,
+            0.8687901680382741
+          ],
+          "average_precision_ci": [
+            0.47553355747164433,
+            0.6993747571658312
+          ],
+          "observed_to_expected_ci": [
+            0.8221432967730721,
+            1.1904702602108679
+          ],
+          "calibration_slope_ci": [
+            0.7215703822456677,
+            1.2078169106898482
+          ],
+          "sensitivity_ci": [
+            0.6790013227513227,
+            0.8701508169250104
+          ],
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 255,
+              "mean_predicted_probability": 0.0613588323365541,
+              "observed_event_rate": 0.06666666666666667
+            },
+            {
+              "bin": 1,
+              "n": 85,
+              "mean_predicted_probability": 0.19714047711381505,
+              "observed_event_rate": 0.2
+            },
+            {
+              "bin": 2,
+              "n": 84,
+              "mean_predicted_probability": 0.5282510814311198,
+              "observed_event_rate": 0.5119047619047619
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "CVICU",
+          "n": 592,
+          "deaths": 35,
+          "estimable": true,
+          "auc_roc": 0.890689920492434,
+          "average_precision": 0.44894143760886696,
+          "brier_score": 0.0426483334095479,
+          "observed_mortality": 0.05912162162162162,
+          "mean_predicted_risk": 0.05285862565405529,
+          "observed_to_expected": 1.1184857890281874,
+          "calibration_slope": 1.0723163608478132,
+          "sensitivity": 0.5142857142857142,
+          "specificity": 0.9461400359066428,
+          "ppv": 0.375,
+          "alert_rate": 0.08108108108108109,
+          "auc_roc_ci": [
+            0.8380121017652241,
+            0.9431793589868985
+          ],
+          "average_precision_ci": [
+            0.2995739909332339,
+            0.6109044159616126
+          ],
+          "observed_to_expected_ci": [
+            0.8031654773983201,
+            1.450619553859826
+          ],
+          "calibration_slope_ci": [
+            0.8707425876812959,
+            1.3665916174912036
+          ],
+          "sensitivity_ci": [
+            0.34480064655172415,
+            0.6774481566820276
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "CCU",
+          "n": 358,
+          "deaths": 68,
+          "estimable": true,
+          "auc_roc": 0.8868661257606492,
+          "average_precision": 0.6810889063613076,
+          "brier_score": 0.0992329705450929,
+          "observed_mortality": 0.18994413407821228,
+          "mean_predicted_risk": 0.21382167389991533,
+          "observed_to_expected": 0.8883296562682438,
+          "calibration_slope": 1.3730412846038844,
+          "sensitivity": null,
+          "specificity": null,
+          "ppv": null,
+          "alert_rate": null,
+          "auc_roc_ci": [
+            0.8448401826484018,
+            0.9221373195845097
+          ],
+          "average_precision_ci": [
+            0.5726307412956068,
+            0.7841670158453201
+          ],
+          "observed_to_expected_ci": [
+            0.7373285300751807,
+            1.0475733348663403
+          ],
+          "calibration_slope_ci": [
+            1.1050038249030858,
+            1.7438291324041741
+          ],
+          "note": "screening counts below 10; screening metrics not reported",
+          "reliability_curve": [
+            {
+              "bin": 0,
+              "n": 287,
+              "mean_predicted_probability": 0.12403560871064404,
+              "observed_event_rate": 0.09407665505226481
+            },
+            {
+              "bin": 1,
+              "n": 71,
+              "mean_predicted_probability": 0.576759712059364,
+              "observed_event_rate": 0.5774647887323944
+            }
+          ]
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "Neuro SICU",
+          "n": 107,
+          "deaths": 37,
+          "estimable": true,
+          "auc_roc": 0.8227799227799228,
+          "average_precision": 0.7578443195950488,
+          "brier_score": 0.15497243843430242,
+          "observed_mortality": 0.34579439252336447,
+          "mean_predicted_risk": 0.3028025204459695,
+          "observed_to_expected": 1.1419799016668561,
+          "calibration_slope": 0.8733564560754663,
+          "sensitivity": null,
+          "specificity": null,
+          "ppv": null,
+          "alert_rate": null,
+          "auc_roc_ci": [
+            0.7278281853281852,
+            0.911585102960103
+          ],
+          "average_precision_ci": [
+            0.6294229404434065,
+            0.8723346299869442
+          ],
+          "observed_to_expected_ci": [
+            0.8986637985384515,
+            1.396180166488556
+          ],
+          "calibration_slope_ci": [
+            0.5394752325762672,
+            1.5330679470408002
+          ],
+          "note": "screening counts below 10; screening metrics not reported"
+        },
+        {
+          "variable": "First ICU unit",
+          "group": "Neuro intermediate/stepdown",
+          "n": 125,
+          "deaths": null,
+          "estimable": false,
+          "note": "fewer than 10 deaths or survivors; metrics not reported"
+        }
+      ]
+    }
+  }
+}

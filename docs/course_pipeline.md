@@ -209,3 +209,6 @@ intensity quartile, ICU unit type when available, and ventilation status when
 available. Reports include subgroup size, mortality rate, AUC-ROC, average
 precision, Brier score, calibration slope/intercept, and threshold metrics.
 Small subgroups are flagged because their estimates are unreliable.
+
+The age, sex and first-ICU-unit analysis of the final models is in
+[subgroup_analysis.md](subgroup_analysis.md).

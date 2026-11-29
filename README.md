@@ -55,6 +55,10 @@ Test set of the corrected cohort: 3,331 patients, 606 deaths.
   against 0.149 for predicting the base rate, with calibration slopes of 1.03 and
   1.10. They slightly under-predict overall: 16.8% mean predicted risk against
   18.2% observed for the hybrid.
+- Discrimination holds across age groups, sexes and first ICU units (test AUROC
+  0.81 to 0.89). A single alert threshold catches 90% of deaths in patients 80
+  and over but 67% under 50 and 46% in the CVICU, because baseline risk differs
+  between groups ([subgroup analysis](docs/subgroup_analysis.md)).
 - On the original six-hour features, MAFNet-T+S and LightGBM perform about the
   same. The time series adds 0.22 AP over static features alone (0.18 to 0.26).
 - Verified medication orders raised validation AP from 0.6572 to 0.6640 (95% CI
@@ -106,6 +110,7 @@ in [`figures/figure_data.json`](figures/figure_data.json).
 | [Leakage audit](docs/leakage_audit.md) | The eight defects in the original pipeline and what fixing them changed |
 | [Corrected benchmark](docs/results_summary.md) | MAFNet, LightGBM and the tabular model suite on the corrected cohort |
 | [Bedside and trajectory models](docs/bedside_benchmark.md) | The inputs behind the jump to AP 0.64, test results and calibration |
+| [Subgroup analysis](docs/subgroup_analysis.md) | Performance and calibration by age group, sex and first ICU unit |
 | [Medication experiment](docs/medication_experiment.md) | Medication orders, the admission-reason check and cohort size |
 | [MAFNet](docs/mafnet.md) | Design of the custom temporal model, bugs fixed and results |
 | [Reproducibility record](docs/reproducibility.md) | The full rerun and what was compared |
