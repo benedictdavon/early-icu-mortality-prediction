@@ -2,13 +2,11 @@
 
 Reads `report/subgroup_results.json` written by
 `src/experiments/run_subgroup_analysis.py report`. No row-level data is read.
-Writes light and dark PNGs of three figures:
+Writes light and dark PNGs of two figures:
 
 - `subgroup_forest`: AUROC, observed-to-expected mortality and sensitivity at the
   validation-chosen threshold, per subgroup, for both final models.
 - `subgroup_gain`: trajectory hybrid minus bedside ensemble (AP and AUROC) per subgroup.
-- `subgroup_calibration`: reliability curves per subgroup (risk-ordered bins with at least
-  10 deaths and 10 survivors each).
 
     python tools/make_subgroup_figures.py --results report/subgroup_results.json --output-dir figures
 """
@@ -168,57 +166,6 @@ def figure_gain(results, theme, path):
     plt.close(fig)
 
 
-def figure_calibration(results, theme, path):
-    panels = [(row, {m: r for m in MODEL_ORDER for r in _rows(results, m)
-                     if r["variable"] == row["variable"] and r["group"] == row["group"]})
-              for row in _rows(results, MODEL_ORDER[0])
-              if row["variable"] != "Overall" and row["estimable"]]
-    # Subgroups whose bins cannot each hold 10 deaths and 10 survivors are left out.
-    skipped = [f"{row['group']}" for row, by_model in panels
-               if not any(r.get("reliability_curve") for r in by_model.values())]
-    panels = [(row, by_model) for row, by_model in panels
-              if any(r.get("reliability_curve") for r in by_model.values())]
-    cols = 4
-    nrows = math.ceil(len(panels) / cols)
-    fig, axes = plt.subplots(nrows, cols, figsize=(12, 2.9 * nrows + 0.9), facecolor=theme["surface"])
-    axes = axes.ravel()
-    limit = 0.0
-    for _, by_model in panels:
-        for r in by_model.values():
-            for b in r.get("reliability_curve") or []:
-                limit = max(limit, b["mean_predicted_probability"], b["observed_event_rate"])
-    limit = min(1.0, math.ceil((limit + 0.05) * 10) / 10)
-    for ax, (row, by_model) in zip(axes, panels):
-        _style_axes(ax, theme)
-        ax.plot([0, limit], [0, limit], color=theme["muted"], linewidth=1, zorder=0)
-        for model, color, marker in zip(MODEL_ORDER, theme["series"], ["o", "s"]):
-            curve = by_model[model].get("reliability_curve")
-            if not curve:
-                continue
-            ax.plot([b["mean_predicted_probability"] for b in curve],
-                    [b["observed_event_rate"] for b in curve], color=color, linewidth=1.8,
-                    marker=marker, markersize=4.5, markeredgecolor=theme["surface"], markeredgewidth=1)
-        ax.set_xlim(0, limit)
-        ax.set_ylim(0, limit)
-        ax.set_title(f"{row['variable']}: {row['group']}", color=theme["text"], fontsize=9.5,
-                     loc="left", pad=6)
-        ax.tick_params(labelsize=8)
-    for ax in axes[len(panels):]:
-        ax.axis("off")
-    xlabel = "Mean predicted risk (risk-ordered bins, each with at least 10 deaths and 10 survivors)"
-    if skipped:
-        xlabel += f"\nNot shown (too few deaths to bin): {', '.join(skipped)}"
-    fig.supxlabel(xlabel, color=theme["text2"], fontsize=9.5)
-    fig.supylabel("Observed mortality", color=theme["text2"], fontsize=9.5)
-    fig.suptitle("Calibration by subgroup on the test set", color=theme["text"], fontsize=12,
-                 x=0.01, ha="left")
-    _legend(fig, theme, [(results["models"][m]["label"], c, mk)
-                         for m, c, mk in zip(MODEL_ORDER, theme["series"], ["o", "s"])], y=-0.02)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(path, dpi=160, facecolor=theme["surface"], bbox_inches="tight", pad_inches=0.25)
-    plt.close(fig)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=Path("report/subgroup_results.json"))
@@ -227,8 +174,7 @@ def main(argv=None):
     results = json.loads(args.results.read_text(encoding="utf-8"))
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for mode, theme in THEMES.items():
-        for name, draw in [("subgroup_forest", figure_forest), ("subgroup_gain", figure_gain),
-                           ("subgroup_calibration", figure_calibration)]:
+        for name, draw in [("subgroup_forest", figure_forest), ("subgroup_gain", figure_gain)]:
             path = args.output_dir / f"{name}_{mode}.png"
             draw(results, theme, path)
             print(f"wrote {path}")

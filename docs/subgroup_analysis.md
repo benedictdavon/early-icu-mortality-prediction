@@ -38,8 +38,9 @@ off with it.
   count or derived count below 10 patients is published. A group with fewer
   than 10 deaths or survivors reports only its size. Sensitivity and the
   flagged share are withheld when any cell of the screening table (true and
-  false positives and negatives) holds fewer than 10 patients. Calibration
-  curve bins are merged until each has at least 10 deaths and 10 survivors.
+  false positives and negatives) holds fewer than 10 patients. Reliability-curve
+  bins in the results file are merged until each has at least 10 deaths and 10
+  survivors.
 
 ## Figures
 
@@ -51,11 +52,6 @@ off with it.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_gain_dark.png">
   <img alt="Paired differences in AP and AUROC between the trajectory hybrid and bedside ensemble in each subgroup; the differences are small and nearly all intervals include zero" src="../figures/subgroup_gain_light.png">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_calibration_dark.png">
-  <img alt="Calibration curves for each subgroup with enough deaths to bin; most curves sit close to the diagonal" src="../figures/subgroup_calibration_light.png">
 </picture>
 
 ## Findings
