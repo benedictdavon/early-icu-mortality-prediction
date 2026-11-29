@@ -1,6 +1,6 @@
 # ICU Mortality Project: Implementation Roadmap and Coding Checklist
 
-This checklist tracks implementation status against the improvement strategy. The later bedside, trajectory and medication experiments are documented in [`bedside_benchmark.md`](bedside_benchmark.md) and [`cohort_admission_reason.md`](cohort_admission_reason.md).
+This checklist tracks implementation status against the improvement strategy. The later bedside, trajectory and medication experiments are documented in [`bedside_benchmark.md`](../bedside_benchmark.md) and [`cohort_admission_reason.md`](../cohort_admission_reason.md).
 
 Checkbox key: `[x]` implemented and tested in the repository; `[ ]` not implemented. Notes say when something is implemented but not run by `python -m pipeline run --profile full`. Status reflects the latest full run, `corrected_001`: 16,651 ICU stays, 18.18% mortality, split 9,990 / 3,330 / 3,331.
 

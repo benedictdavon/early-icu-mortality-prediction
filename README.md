@@ -85,7 +85,7 @@ fresh patient cohort is needed to confirm these numbers.
 | Medication orders, cohort audit and reproduction | [cohort_admission_reason.md](docs/cohort_admission_reason.md) |
 | Corrected benchmark and tabular model suite | [results_summary.md](docs/results_summary.md) |
 | Full methods and results report | [REPORT.md](report/REPORT.md) |
-| MAFNet architecture | [icu6h_mafnet_architecture.md](docs/icu6h_mafnet_architecture.md) |
+| MAFNet design, bugs fixed and results | [mafnet.md](docs/mafnet.md) |
 | Evaluation protocol and leakage controls | [evaluation_protocol.md](docs/evaluation_protocol.md), [leakage_checklist.md](docs/leakage_checklist.md) |
 | Data layout | [data_contract.md](docs/data_contract.md) |
 | Synthetic demo, Docker and CI | [demo.md](docs/demo.md) |

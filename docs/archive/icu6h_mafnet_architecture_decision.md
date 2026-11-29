@@ -722,4 +722,4 @@ No MAFNet + GBDT ensemble or stacked model was run.
 Results are exploratory: every patient has already been seen in a test partition during development.
 ```
 
-The [bedside benchmark](bedside_benchmark.md) reports the measured contribution of the temporal checkpoint.
+The [bedside benchmark](../bedside_benchmark.md) reports the measured contribution of the temporal checkpoint.

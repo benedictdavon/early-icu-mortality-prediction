@@ -110,7 +110,7 @@ python src/experiments/generate_final_summary.py \
   --output-path report/FINAL_SUMMARY.md
 ```
 
-See the [assignment deliverables](final_deliverables.md) for the inputs and outputs of the course report.
+See the [assignment deliverables](archive/final_deliverables.md) for the inputs and outputs of the course report.
 
 Model, calibration and bootstrap reports for a completed overnight run:
 

@@ -40,3 +40,5 @@ configs/*secret*.yaml
 docs/*
 !docs/feature_dictionary.csv
 !docs/*.md
+!docs/archive/
+!docs/archive/*.md
