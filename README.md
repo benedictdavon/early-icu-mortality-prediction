@@ -53,6 +53,10 @@ deaths), except where marked.
   to 0.175) and **+0.059 AUROC** (0.048 to 0.072).
 - The trajectory hybrid's gain over the bedside ensemble (+0.0057 AP, −0.0031 to
   0.0154) is not significant.
+- Both ensembles are **well calibrated**: Brier 0.0995 and 0.1007 (0.149 for
+  predicting the base rate), calibration slopes 1.03 and 1.10, and expected
+  calibration error about 0.02. They slightly under-predict overall (16.8%
+  mean predicted risk vs 18.2% observed for the hybrid).
 - In the corrected benchmark, MAFNet-T+S and LightGBM are a practical tie. Adding
   the six-hour time series to static features raises MAFNet's AP by 0.22 (0.18 to
   0.26). The aggregate branch adds nothing measurable.
