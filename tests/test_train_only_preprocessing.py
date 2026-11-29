@@ -417,10 +417,3 @@ def test_xgboost_base_loader_uses_training_categories_and_selection(tmp_path):
     assert selected.feature_selection_summary["preprocessing_scope"]["label_dependent_steps"] == [
         "selection:xgboost"
     ]
-
-
-def test_historical_preprocessing_module_states_it_is_not_benchmark_input():
-    import data_preprocessing
-
-    assert "NOT valid input for the corrected benchmark" in data_preprocessing.__doc__
-    assert "fits its steps on ALL rows" in data_preprocessing.ALL_ROWS_WARNING

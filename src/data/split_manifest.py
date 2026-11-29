@@ -150,7 +150,8 @@ _ID_COLUMNS = ("stay_id", "subject_id", "hadm_id")
 def warn_if_all_rows_csv(columns, runner: str, source) -> bool:
     """Warn loudly when a CSV has no ID columns, which suggests a historical output.
 
-    `src/data_preprocessing.py` drops IDs and fits its steps on all rows, so its
+    The retired course script `src/data_preprocessing.py` (git tag `legacy-pipeline`)
+    dropped IDs and fit its steps on all rows, so its
     output cannot be split correctly afterwards. Returns True when the warning fired.
     """
     if any(col in set(columns) for col in _ID_COLUMNS):
@@ -158,7 +159,7 @@ def warn_if_all_rows_csv(columns, runner: str, source) -> bool:
     print(
         f"WARNING: {runner} input {source} has no identifier columns "
         f"({', '.join(_ID_COLUMNS)}). It looks like a historical all-rows preprocessed "
-        "CSV from src/data_preprocessing.py, which fits imputation, selection and "
+        "CSV from the retired course script src/data_preprocessing.py, which fit imputation, selection and "
         "scaling on all rows before any split. It is NOT valid input for corrected "
         "benchmark runs. Use the extracted features CSV, which keeps stay_id, with "
         "--split-manifest.",

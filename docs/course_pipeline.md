@@ -6,11 +6,18 @@ from the corrected benchmark described in the [README](../README.md).
 
 ## Run the pipeline
 
+This pipeline is no longer on `main`. Its code is preserved at git tag
+`legacy-pipeline`, and the commands below run from that checkout:
+
+```bash
+git checkout legacy-pipeline
+```
+
 Set `ICU_DATA_DIR` to a separate working copy of the course extract before running these commands. They write under `processed/`.
 
 ```bash
 python src/cohort_selection.py
-python src/extract_features.py
+python src/feature_extraction.py
 python src/data_preprocessing.py
 ```
 
@@ -18,7 +25,7 @@ Expanded tabular features are opt-in and write separate processed
 artifacts:
 
 ```bash
-python src/extract_features.py --enable-expanded-features
+python src/feature_extraction.py --enable-expanded-features
 python src/data_preprocessing.py \
   --input-path data/processed/extracted_features_expanded.csv \
   --model-type xgboost \

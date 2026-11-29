@@ -37,12 +37,12 @@ ASSIGNMENT_TRACEABILITY = [
     (
         "TODO 3",
         "Preprocessing strategy explanation",
-        "src/data_preprocessing.py; docs/leakage_checklist.md",
+        "src/preprocessing/train_only.py; docs/leakage_checklist.md",
     ),
     (
         "TODO 4",
         "Model development, architecture, evaluation, and conclusion",
-        "src/main.py; src/experiments/run_model_suite.py; report/REPORT.md",
+        "src/experiments/run_model_suite.py; src/experiments/run_corrected_benchmark.py; report/REPORT.md",
     ),
     (
         "Final deliverable",

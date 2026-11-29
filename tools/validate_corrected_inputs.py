@@ -158,7 +158,7 @@ def _check_features(path: Path) -> tuple[dict, np.ndarray | None]:
     if not subject_id_columns(header):
         problems.append(
             "no subject_id column (or merge variant). Use the extracted feature CSV; "
-            "src/data_preprocessing.py output drops IDs"
+            "the retired course preprocessing output drops IDs"
         )
     if "stay_id" not in header:
         return _check(name, False, f"{path.name}: {'; '.join(problems)}"), None

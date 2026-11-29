@@ -175,12 +175,11 @@ pipeline/          one-command orchestrator: python -m pipeline run --profile {d
 src/
   cohort_selection.py   cohort at the six-hour prediction time
   extract_features.py   baseline and expanded feature extraction
-  main.py               single-model training entry point
   data/            split manifest, schemas, temporal dataset, branch features
   evaluation/      metrics, bootstrap, selection, calibration, benchmark report
   experiments/     model suite, corrected benchmark, bedside, trajectory and medication runners
   feature_extraction/, features/   feature builders and six-hour event windows
-  models/          MAFNet, tabular models, residual MLP, XGBoost, random forest, logistic regression
+  models/          MAFNet, tabular model suite, residual MLP, XGBoost
   preprocessing/   train-only preprocessing
   training/        MAFNet training and callbacks
 configs/           pipeline profiles, feature and model configs
@@ -190,8 +189,9 @@ report/            full methods and results report
 tests/             pytest suite on synthetic data
 ```
 
-`src/data_preprocessing.py` is a legacy script that fits preprocessing on all rows
-before splitting. The pipeline does not use it.
+The original course pipeline (`src/main.py`, `src/data_preprocessing.py` and its
+all-rows preprocessing) is no longer on `main`. It is preserved at git tag
+`legacy-pipeline`; see [course_pipeline.md](docs/course_pipeline.md).
 
 ## Acknowledgment
 

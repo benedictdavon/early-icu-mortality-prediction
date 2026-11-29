@@ -268,7 +268,7 @@ python tools/make_synthetic_mimic.py --out data/demo
 python -m pipeline run --profile demo --run-dir results/demo_run
 ```
 
-Every stage is also an ordinary script that can be run by hand; see the README for the individual commands. `src/main.py` remains as a single-model training entry point but is not part of the pipeline.
+Every stage is also an ordinary script that can be run by hand; see the README for the individual commands. The original single-model entry point `src/main.py` is preserved at git tag `legacy-pipeline`.
 
 ---
 
