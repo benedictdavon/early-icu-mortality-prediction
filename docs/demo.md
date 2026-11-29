@@ -56,13 +56,8 @@ The profile is `configs/pipeline/demo.yaml`. It sets the CPU device, tiny models
 epochs, 20 XGBoost trees), two seeds, and paired bootstrap resamples (20 in the model suite, 50 in
 the corrected benchmark).
 
-Wall time on the machine used for the last checks (Windows 11, CPU only): about **75 s** for the
-local run (Python 3.11.4, torch 2.15.0 CPU), and about **69 s** for the Docker container on the
-same machine. These times exclude the first Docker image build, which downloads about 3.5 GB of
-packages, and took about 46 minutes on a slow connection.
-
-LightGBM results vary slightly between platforms and runs (for example, average precision 0.3515
-locally and 0.3421 in the container). The MAFNet rows matched.
+The demo takes about a minute on a laptop CPU, locally or in Docker. The first Docker build
+downloads about 3.5 GB of packages. LightGBM scores can differ slightly between platforms.
 
 ## Where the output goes
 

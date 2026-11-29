@@ -1,8 +1,9 @@
-# Leakage Checklist
+# Leakage checklist
 
-Use this checklist before treating any model result as reportable.
+Run through this list before treating any result as reportable. Each item
+corresponds to a defect found in the [leakage audit](leakage_audit.md).
 
-## Cohort And Time Window
+## Cohort and time window
 
 - Use the first ICU stay per patient, chosen before eligibility filtering.
 - The prediction time is ICU admission plus 6 hours. Keep only stays whose
@@ -12,7 +13,7 @@ Use this checklist before treating any model result as reportable.
 - Take the label from the index admission's in-hospital death flag, never from
   a subject-level lookup.
 
-## Feature Rules
+## Features
 
 - Do not use `mortality`, death time, discharge disposition, survival duration,
   or other outcome proxies as model features.
@@ -26,14 +27,14 @@ Use this checklist before treating any model result as reportable.
 - Treat missingness indicators as allowed only when they are derived from
   within-window measurement availability.
 
-## Preprocessing Rules
+## Preprocessing
 
 - Fit imputation, scaling, encoding, and feature selection on training rows only.
 - Use one shared, patient-grouped split manifest for every model, and check its
-  sha256 before training and evaluation.
+  SHA-256 before training and evaluation.
 - Preserve the binary target as `0`/`1`; never scale or transform it.
 
-## Evaluation Rules
+## Evaluation
 
 - Choose early stopping, calibration, thresholds and model selection on
   validation rows only.
@@ -42,7 +43,10 @@ Use this checklist before treating any model result as reportable.
 - Write aggregate reports only; keep per-stay probabilities local.
 - Treat retrospective performance as experimental, not deployment-ready.
 
-## Helper Command
+## Automated check
+
+`tools/validate_corrected_inputs.py` checks the cohort, feature, event and
+manifest files against each other and stops before training if they disagree:
 
 ```bash
 python tools/validate_corrected_inputs.py \

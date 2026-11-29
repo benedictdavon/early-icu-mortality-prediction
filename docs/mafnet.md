@@ -110,5 +110,3 @@ the final blend gives it a 15% weight.
 - Temporal tensors: [`src/features/temporal_tensor_builder.py`](../src/features/temporal_tensor_builder.py)
 - Branch feature rules: [`mafnet_branch_features.md`](mafnet_branch_features.md)
 - Benchmark runner: [`src/experiments/run_corrected_benchmark.py`](../src/experiments/run_corrected_benchmark.py)
-- Original design specification and decision record:
-  [`archive/`](archive/README.md)

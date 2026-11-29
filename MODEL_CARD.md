@@ -1,19 +1,19 @@
 # Model Card
 
-## Intended Use
+## Intended use
 
 Retrospective research on whether ICU data available six hours after ICU
 admission can predict in-hospital mortality. The project began as an academic
 AI in EHR course assignment.
 
-## Not Intended For
+## Not intended for
 
 This repository is not a clinical decision-support system. The models should
 not be used for triage, treatment decisions, alarm generation, or deployment in
 care settings without external validation, calibration, governance review, and
 clinical safety evaluation.
 
-## Population and Outcome
+## Population and outcome
 
 The data are a course-provided MIMIC-IV extract. MIMIC-IV is credentialed
 health data and is not redistributed in this repository.
@@ -77,7 +77,7 @@ AP and 0.8636 AUROC against 0.6572 and 0.8617 for the trajectory hybrid. The
 paired AP difference was +0.0068 (95% CI 0.0020 to 0.0118); the AUROC interval
 spans zero. The validation set also supplied neural early stopping, so the
 challenger still needs evaluation on new patients. Details:
-[`docs/cohort_admission_reason.md`](docs/cohort_admission_reason.md).
+[`docs/medication_experiment.md`](docs/medication_experiment.md).
 
 The corrected MAFNet benchmark (mean across seeds 1, 2 and 3) is in
 [`docs/results_summary.md`](docs/results_summary.md).
@@ -96,7 +96,7 @@ The corrected MAFNet benchmark (mean across seeds 1, 2 and 3) is in
   MIMIC-IV access. Raw records, patient-level predictions and model artifacts
   stay local.
 
-## Ethical and Safety Notes
+## Ethical and safety notes
 
 Mortality prediction can influence care allocation if misused. False negatives
 may miss high-risk patients; false positives may cause unnecessary escalation or

@@ -11,11 +11,11 @@ from the raw course extract with an empty `processed/` directory:
 1. `python -m pipeline run --profile full`: cohort, features, events, split
    manifest, input validation, tabular model suite, XGBoost feature ablation,
    and the corrected benchmark (MAFNet and LightGBM over seeds 1, 2 and 3).
-2. The [bedside benchmark](bedside_benchmark.md#reproduce-the-run): `prepare`,
+2. The [bedside benchmark](bedside_benchmark.md#reproduce): `prepare`,
    MAFNet validation export, `select --neural`, `evaluate`.
-3. The [trajectory follow-up](bedside_benchmark.md#follow-up-experiment):
+3. The [trajectory follow-up](bedside_benchmark.md#follow-up-finer-grained-assessments):
    `prepare`, `cv`, `learning-curve`, `select`, `evaluate`.
-4. The [cohort audit and medication experiment](cohort_admission_reason.md#reproduce-the-experiments):
+4. The [cohort audit and medication experiment](medication_experiment.md#reproduce):
    all seven runner commands.
 
 The full pipeline took about an hour and the follow-up experiments about 30

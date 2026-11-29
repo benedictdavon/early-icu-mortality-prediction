@@ -1,84 +1,65 @@
-# Evaluation Protocol
+# Evaluation protocol
 
-The project uses retrospective train/validation/test evaluation for early ICU
-mortality prediction at a fixed prediction time of ICU admission plus 6 hours.
+All results in this repository follow the same protocol. The prediction is made
+six hours after ICU admission, for death during the index hospital admission.
 
 ## Cohort
 
-- First ICU stay per patient, chosen before any eligibility filter, so an
-  excluded first stay is never replaced by a later one.
-- The patient must be alive and still in the ICU at the 6-hour prediction time.
-- Label: the index admission's in-hospital death flag.
+- One stay per patient: the first ICU stay, chosen before any eligibility filter,
+  so an excluded first stay is never replaced by a later one.
+- The patient must be alive and still in the ICU at hour six.
+- The label is the index admission's in-hospital death flag.
 
-## Corrected six-hour benchmark
+## Split
 
-One first ICU stay represents each patient. The frozen partitions contain 9,990 training, 3,330 validation and 3,331 historical test patients. Positive-class average precision (AP) measures how well the model ranks in-hospital deaths. The experiments report AP and AUROC on the same patients for each comparison.
+- One split manifest (`tools/make_split_manifest.py`) is shared by every model.
+- 60% training, 20% validation, 20% test, stratified on the outcome and grouped
+  by patient, so no patient appears in two splits.
+- The split seed is fixed (42). Model seeds change training only, never the
+  split.
+- The manifest's SHA-256 is recorded for each run and checked at every stage. A
+  resumed run stops if it changes.
 
-The medication screen uses three stratified folds within the training partition (fold seed 173). Each patient receives one out-of-fold prediction for each feature set. The hybrid comparison uses historical validation, which also supplies neural early stopping. Paired 95% intervals resample the same patients for both models across 1,000 draws. They describe the fitted predictions on that partition.
+## What each split is used for
 
-The historical test has been examined during prior model development. For a new extract, the runner excludes patients used in earlier cohorts, reserves a fresh partition before training, and freezes the choice of challenger before scoring it. [Cohort and evaluation commands](cohort_admission_reason.md#run-with-additional-authorized-data)
-
-## Split policy
-
-- One split manifest (`tools/make_split_manifest.py`) shared by every model.
-- 60% train, 20% validation, 20% test, stratified on `mortality`.
-- Grouped by `subject_id`, so no patient appears in more than one split.
-- Split seed `42`. Model seeds (1, 2 and 3 in the full profile) change training
-  only, never the split.
-- The manifest's sha256 is recorded per run and checked at every stage; a
-  changed manifest stops a resumed run.
-
-## Fitting Scope
-
-- Imputers, scalers, encoders and feature selection are fit on training rows
-  only.
-- Early stopping, checkpoints, calibrators (Platt scaling for MAFNet) and
-  thresholds are chosen on validation rows only.
-
-## Model Selection
-
-The corrected benchmark runs in two phases:
-
-1. Train every model and score validation rows. Rank by validation average
-   precision, with validation AUROC as the tie-break, and freeze the ranking in
-   `selection.json`.
-2. Verify the sha256 of `selection.json`, then score the test split once.
-
-Test scores never feed back into selection.
-
-## Threshold Policies
-
-Thresholds are selected on validation probabilities only, then applied unchanged
-to validation and test records:
-
-| Policy | Intent |
+| Split | Used for |
 |---|---|
-| `high_sensitivity` | Favor recall for screening-style use |
-| `balanced_f1` | Balance precision and recall |
-| `high_precision` | Reduce false positives |
+| Training | Fitting models, and fitting imputation, scaling, encoding and feature selection |
+| Validation | Early stopping, checkpoint choice, calibration (Platt scaling for MAFNet), thresholds, and model and blend selection |
+| Test | One final score per frozen model |
 
-The tabular model suite reports these operating points alongside threshold-independent metrics.
+Each benchmark writes its validation ranking and chosen model to
+`selection.json` and records the file's hash. The test split is scored only after
+that file exists, and test scores never feed back into a choice.
 
 ## Metrics
 
-- Average precision (primary)
-- AUC-ROC
-- Brier score
-- Accuracy, precision, recall, specificity, F1 and NPV at each threshold policy
+- **Average precision (AP)** is the primary metric. With 18% of patients dying,
+  it reflects how well deaths are ranked better than AUROC does.
+- **AUROC** and the **Brier score** are reported alongside it.
+- **Calibration:** slope, mean predicted risk against observed rate, expected
+  calibration error, and a reliability curve in equal-count bins.
+- **Operating points:** the tabular suite reports precision, recall, specificity,
+  F1 and NPV at three thresholds chosen on validation: high sensitivity,
+  balanced F1, and high precision.
 
-The benchmark reports each model as the mean, minimum and maximum across seeds,
-and compares models with a paired bootstrap (1,000 resamples) on AP, AUROC and
-Brier score. Resampling is by subject when a subject has more than one stay and
-by stay otherwise. A paired difference smaller than either model's
-seed-to-seed range is flagged "within seed variance".
+## Uncertainty
 
-## Evidence Status
+- Models with random training are run with seeds 1, 2 and 3 and reported as the
+  mean with the range across seeds.
+- Model comparisons use a paired bootstrap with 1,000 resamples of patients:
+  both models are scored on the same resampled patients.
+- A difference smaller than either model's seed-to-seed range is treated as
+  noise, whatever its interval says.
 
-Every patient in the current cohort has already been seen in a test partition
-whose scores were inspected during development. No independent holdout exists,
-so benchmark reports are labelled `exploratory`.
+## Evidence status
 
-## Reporting Rule
+Every patient in the current extract was seen in a test partition during earlier
+development, so every result is labelled exploratory. The
+[medication experiment](medication_experiment.md#evaluating-on-new-patients)
+describes how a frozen model is evaluated on patients it has never seen.
 
-Only aggregate results are written to reports. Per-stay probabilities stay in
-the local run directory and are never committed.
+## Reporting
+
+Only aggregate results are written to reports and committed. Per-patient
+probabilities stay in local run directories.

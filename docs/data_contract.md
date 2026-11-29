@@ -1,9 +1,9 @@
-# Data Contract
+# Data contract
 
-This project expects authorized local access to the course-provided MIMIC-IV
-subset. Raw data and patient-level processed data must not be committed.
+The code expects authorized local access to the course-provided MIMIC-IV
+extract. Raw data and patient-level processed data are never committed.
 
-## Raw Input Layout
+## Raw input layout
 
 By default, scripts read from `data/`. A local path can be supplied through
 `ICU_DATA_DIR` or by editing an uncommitted `configs/paths.yaml`.
@@ -19,9 +19,9 @@ Expected raw tables depend on the stage being run:
 The course data has recoded identifiers and edited dates. The code treats
 `subject_id`, `hadm_id`, and `stay_id` as identifiers, not model features.
 
-## Inputs for the corrected benchmark
+## Inputs for the medication and cohort experiment
 
-The [experiment runner](../src/experiments/run_cohort_admission_reason.py) uses the corrected checkout for cohort construction and outcome labels. Its inputs include the following local files.
+The [experiment runner](../src/experiments/run_cohort_admission_reason.py) reads these local files in addition to the processed pipeline outputs.
 
 | Input | Purpose |
 |---|---|
@@ -50,7 +50,7 @@ Outcome proxies, identifiers, and post-window columns are removed by
 `tools/validate_corrected_inputs.py` checks the cohort, feature, event and
 manifest files against each other before any model trains.
 
-## Standard Artifacts
+## Pipeline outputs
 
 | Artifact | Producer |
 |---|---|

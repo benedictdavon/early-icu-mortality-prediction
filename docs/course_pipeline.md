@@ -1,8 +1,9 @@
 # Original course pipeline
 
-This guide covers the June 2026 course pipeline, its evaluation protocol and its
-results on the earlier 16,922-patient cohort. Its cohort and outcome rules differ
-from the corrected benchmark described in the [README](../README.md).
+This is the pipeline as it stood before the [leakage audit](leakage_audit.md),
+with its results on the earlier 16,922-patient cohort. It is kept for the record.
+Its cohort, labels and preprocessing had the defects the audit describes, so its
+scores are inflated and should not be compared with the corrected results.
 
 ## Run the pipeline
 
@@ -110,8 +111,6 @@ python src/experiments/generate_final_summary.py \
   --output-path report/FINAL_SUMMARY.md
 ```
 
-See the [assignment deliverables](archive/final_deliverables.md) for the inputs and outputs of the course report.
-
 Model, calibration and bootstrap reports for a completed overnight run:
 
 ```bash
@@ -177,8 +176,7 @@ applied unchanged to test probabilities:
 - high precision
 
 See the [evaluation protocol](evaluation_protocol.md) and
-[leakage checklist](leakage_checklist.md). The aggregate result format is
-documented in the [result schema](experiment_result_schema.md). Feature
+[leakage checklist](leakage_checklist.md). Feature
 provenance is tracked in the [feature dictionary](feature_dictionary.csv), and
 the expanded first-6-hour feature plan is in
 [`configs/features_expanded.yaml`](../configs/features_expanded.yaml).
@@ -202,8 +200,6 @@ threshold applied unchanged to the held-out test split.
 | ExtraTrees | 0.8356 | 0.6014 | 0.1258 | 0.5713 | 0.6530 | 0.5077 |
 | Random forest | 0.8286 | 0.5819 | 0.1267 | 0.5582 | 0.6898 | 0.4687 |
 | Logistic regression | 0.8188 | 0.5629 | 0.1727 | 0.5431 | 0.6473 | 0.4678 |
-
-The [June results summary](results_summary.md) records the remaining comparisons.
 
 ## Subgroup analysis
 

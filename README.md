@@ -18,7 +18,8 @@ the models.
 - **Leakage audit with a measured cost.** The original cohort let some outcomes
   leak into the six-hour window (for example, deaths before hour six). Fixing
   eligibility, labels and record-availability rules lowered test AP from 0.63 to
-  0.48, and every later result is built on the corrected cohort.
+  0.48, and every later result is built on the corrected cohort
+  ([audit](docs/leakage_audit.md)).
 - **Corrected cohort.** 16,651 first ICU stays (3,027 in-hospital deaths), each
   patient in one frozen, hash-verified split. Features use only records available
   by hour six, preprocessing is fit on training rows only, and model selection is
@@ -105,19 +106,21 @@ Their numbers are in [`figures/figure_data.json`](figures/figure_data.json).
 
 ## Documentation
 
-| Topic | Guide |
+| Read this | For |
 |---|---|
-| Bedside features, model comparisons and ablations | [bedside_benchmark.md](docs/bedside_benchmark.md) |
-| Medication orders, cohort audit and reproduction | [cohort_admission_reason.md](docs/cohort_admission_reason.md) |
-| Corrected benchmark and tabular model suite | [results_summary.md](docs/results_summary.md) |
-| Reproducibility record | [reproducibility.md](docs/reproducibility.md) |
-| Full methods and results report | [REPORT.md](report/REPORT.md) |
-| MAFNet design, bugs fixed and results | [mafnet.md](docs/mafnet.md) |
-| Evaluation protocol and leakage controls | [evaluation_protocol.md](docs/evaluation_protocol.md), [leakage_checklist.md](docs/leakage_checklist.md) |
-| Data layout | [data_contract.md](docs/data_contract.md) |
-| Synthetic demo, Docker and CI | [demo.md](docs/demo.md) |
-| Original course pipeline and results | [course_pipeline.md](docs/course_pipeline.md) |
-| Contributor and data-safety rules | [AGENTS.md](AGENTS.md) |
+| [Leakage audit](docs/leakage_audit.md) | The eight defects found in the original pipeline and what fixing them cost |
+| [Corrected benchmark](docs/results_summary.md) | MAFNet against LightGBM and the tabular model suite on the corrected cohort |
+| [Bedside and trajectory models](docs/bedside_benchmark.md) | The inputs behind the jump to AP 0.64, test results and calibration |
+| [Medication experiment](docs/medication_experiment.md) | Medication orders, the admission-reason check and cohort size |
+| [MAFNet](docs/mafnet.md) | The custom temporal model: design, bugs fixed and results |
+| [Reproducibility record](docs/reproducibility.md) | The exact rerun of every reported number |
+| [Evaluation protocol](docs/evaluation_protocol.md) | Splits, selection, metrics and uncertainty |
+| [Full report](report/REPORT.md) | Methods and results in one document |
+
+Reference: [data contract](docs/data_contract.md), [leakage checklist](docs/leakage_checklist.md),
+[MAFNet branch features](docs/mafnet_branch_features.md), [synthetic demo](docs/demo.md),
+[original course pipeline](docs/course_pipeline.md), [references](docs/references.md),
+[contributor rules](AGENTS.md).
 
 ## Setup
 
@@ -187,9 +190,9 @@ $env:ICU_CORRECTED_ROOT = (Get-Location).Path
 $env:ICU_TRAJECTORY_ROOT = (Get-Location).Path
 ```
 
-1. Run the [bedside and trajectory benchmarks](docs/bedside_benchmark.md#reproduce-the-run).
-2. Follow the [cohort and medication commands](docs/cohort_admission_reason.md#reproduce-the-experiments) to verify the archived predictions, run the training folds and compare the hybrid models.
-3. Before scoring any new challenger on an additional patient extract, follow the [reservation and evaluation procedure](docs/cohort_admission_reason.md#run-with-additional-authorized-data).
+1. Run the [bedside and trajectory benchmarks](docs/bedside_benchmark.md#reproduce).
+2. Run the [medication experiment](docs/medication_experiment.md#reproduce).
+3. To score a frozen model on new patients, follow [evaluating on new patients](docs/medication_experiment.md#evaluating-on-new-patients).
 
 **Figures.** After the bedside and trajectory `evaluate` steps, redraw the README
 figures from their aggregate outputs:
@@ -235,7 +238,7 @@ all-rows preprocessing) is no longer on `main`. It is preserved at git tag
 Course: Artificial Intelligence Capstone (人工智慧總整與實作) 2025, National Yang
 Ming Chiao Tung University. Instructor: 王才沛.
 
-The [report](report/REPORT.md#team-acknowledgment) credits my teammates on the
+The [report](report/REPORT.md#acknowledgments) credits my teammates on the
 original group assignment.
 
 ## References
