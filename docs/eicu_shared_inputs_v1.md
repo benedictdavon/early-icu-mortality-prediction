@@ -42,7 +42,7 @@ eICU uses the repository's `filter_eligible_stays` through `external.eicu_adapte
 | Excluded: recorded age under 18 | <10 |
 | **Final labeled adult denominator** | 1,500 minus <10 (exact count kept local in `validation.json`) |
 
-**Reconciliation.** This matches the feasibility report's 1,500 stays and 131 deaths exactly.
+**Reconciliation.** This matches the local feasibility report's (`docs/eicu_feasibility/`, not published) 1,500 stays and 131 deaths exactly.
 That report's 22 unknown outcomes belong to the broader cohort (1,738 eligible → 1,716 labeled).
 The `stepdown/other` sensitivity cohort uses the same rules.
 
@@ -279,7 +279,7 @@ aggregate unchanged, adding only the new `eligible_before_outcome` key.
 ## Reproduce
 
 ```bash
-PY=/c/Users/Davon/.venvs/early-icu-stocksense/Scripts/python.exe   # Python 3.10.19
+PY=python   # the environment from the README setup; the recorded run used Python 3.10.19
 CFG=configs/external/eicu_shared_inputs_v1.yaml
 $PY tools/eicu_shared_spec.py turnaround --config $CFG --mimic-dir data --output configs/external/mimic_lab_turnaround_v1.json
 $PY tools/eicu_shared_spec.py validate --config $CFG --demo-dir data/eicu-crd-demo-2.0.1 --mimic-dir data \
@@ -292,11 +292,12 @@ load the spec.
 
 ## Revision and hashes
 
-The source revision is `fe260b5`, plus the uncommitted files listed below. Hashes are SHA-256
+The source revision is `fe260b5`, plus the files listed below, which were then
+uncommitted. They were committed unchanged, with these hashes, in `89b50b6`. Hashes are SHA-256
 after normalizing line endings to LF, which is what the loader checks. A raw `sha256sum` on a
 CRLF checkout will differ.
 
-| File | SHA-256 (LF-normalized) | Trackable |
+| File | SHA-256 (LF-normalized) | In the public repository |
 |---|---|---|
 | `configs/external/eicu_shared_inputs_v1.yaml` | `6841dc36233aee73e17f95cc80f645d9a81550f0fd41e5cf295ff1cb0efee2e5` | yes |
 | `configs/external/mimic_lab_turnaround_v1.json` | `053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8` | yes (aggregate) |
@@ -307,11 +308,11 @@ CRLF checkout will differ.
 | `tests/test_eicu_adapter.py` | `9f515de6f3948a8a45e65eb35c639027616e0eacd3ef1a0b57698686e9442c4e` | yes |
 | `src/external/__init__.py`, `tools/eicu_demo_feasibility.py`, `tools/eicu_importance_by_status.py` | — | yes |
 | `docs/eicu_shared_inputs_v1.md` (this report) | — | yes (`!docs/*.md`) |
-| `docs/eicu_feasibility/` (incl. `spec_v1/validation.json`) | — | **local** (`docs/*` ignored) |
-| `data/eicu-crd-demo-2.0.1/`, MIMIC `data/` | — | **local** (`data/` ignored) |
+| `docs/eicu_feasibility/` (incl. `spec_v1/validation.json`) | — | no, local (`docs/*` ignored); regenerate with `tools/eicu_demo_feasibility.py` and the `validate` command above |
+| `data/eicu-crd-demo-2.0.1/`, MIMIC `data/` | — | no, local (`data/` ignored) |
 
-**Commit these files together.** The new tests load the config and the table, so they fail
-without them, and `src/external/__init__.py` must come too. The pre-push hook blocks `data/`
+These files were committed together, because the tests load the config and the table and
+fail without them. The pre-push hook blocks `data/`
 paths, `.csv`, `.gz` and model files, but not `.yaml` or `.json` under `configs/`.
 
 **Adapter changes since the feasibility run:**

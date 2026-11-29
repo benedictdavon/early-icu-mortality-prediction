@@ -105,8 +105,10 @@ All three intervals exclude zero.
 | MAFNet − logistic regression | +0.041 [0.025, 0.056] | +0.048 [0.032, 0.063] |
 | XGBoost − logistic regression | +0.041 [0.026, 0.054] | +0.042 [0.028, 0.055] |
 
-MAFNet and XGBoost are indistinguishable on both profiles. Both beat logistic
-regression by about 0.04 AP.
+Neither profile shows a difference between MAFNet and XGBoost. The intervals
+include zero, but they are also too wide to rule out a difference of about 0.01 AP
+in either direction, so this is not evidence that the two are equivalent. Both
+beat logistic regression by about 0.04 AP.
 
 ## CPU latency (one patient, one thread)
 
@@ -148,9 +150,10 @@ seeds add about 25 ms. Every model is far inside the 1,000 ms guard.
    - `tier1_sensitivity` for the prespecified sensitivity analysis, whose eICU
      inputs do not depend on the lab-turnaround proxy.
 
-Carrying XGBoost forward is the simpler choice at equal accuracy. It is about 8×
-cheaper to run than MAFNet (3 ms against 26 ms of model time) and has no GPU
-training dependency.
+MAFNet showed no measured AP advantage, and XGBoost is cheaper to run: 33 ms
+against 55 ms median end to end on the primary profile. Counting model time only,
+after features are built, that is 3 ms against 26 ms, about 8× less. XGBoost also
+has no GPU training dependency.
 
 **Background only:** the historical trajectory hybrid scored 0.6501 test AP. It used
 richer MIMIC-only inputs than the shared spec allows and a different evaluation partition, so it is not
@@ -254,8 +257,12 @@ The probabilities were not saved and not compared with outcomes.
 
 ## Reproduce
 
+These commands need the credentialed MIMIC-IV extract under `data/` (see the
+[data contract](data_contract.md)). They write only to the gitignored
+`results/mimic_benchmark_v2/`.
+
 ```bash
-PY=/c/Users/Davon/.venvs/early-icu-stocksense/Scripts/python.exe
+PY=python                               # the environment from the README setup
 T=tools/mimic_benchmark_v2.py
 $PY $T check-spec --config configs/external/eicu_shared_inputs_v2.yaml
 $PY $T build-inputs                     # ~2 min: train + validation events, no test stays
@@ -267,7 +274,7 @@ $PY $T analyze                          # metrics, paired bootstrap, decision
 $PY $T refit --model xgboost            # selected recipe; development check on validation
 $PY $T verify-bundles                   # fresh-process reload check
 $PY $T eicu-schema                      # outcome-free eICU demo schema check
-$PY -m pytest -q -p no:cacheprovider --basetemp <scratch dir> tests   # this machine's temp and .pytest_cache are not writable
+$PY -m pytest -q tests                  # synthetic only; add -p no:cacheprovider if .pytest_cache is not writable
 ```
 
 **Runtimes on this machine** (laptop CPU, RTX 3070 Ti Laptop GPU for MAFNet):
@@ -295,7 +302,7 @@ synthetic tests in `tests/test_mimic_benchmark_v2.py`:
 
 ## Files and hashes (SHA-256 after LF normalization)
 
-| File | SHA-256 | Trackable |
+| File | SHA-256 | In the public repository |
 |---|---|---|
 | `configs/external/eicu_shared_inputs_v2.yaml` | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` | yes |
 | `configs/external/mimic_lab_turnaround_v1.json` (reused) | `053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8` | yes |
@@ -312,9 +319,8 @@ These v1 files are unchanged:
 - `eicu_adapter.py`: `974d9971…`
 - the v1 tests.
 
-Source revision: `fe260b5` plus uncommitted files. Commit the v2 config, the turnaround
-table, `src/external/`, the tools and the tests together, because the tests load
-both configs.
+Source revision: the run used `fe260b5` plus the files above, which were then
+uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
 
 ## Next blocker for an external score
 

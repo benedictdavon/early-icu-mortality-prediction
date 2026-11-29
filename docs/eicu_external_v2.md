@@ -7,7 +7,7 @@ frozen, tested and rehearsed. Running it takes one command, given below.
 
 ## What exists
 
-| Item | Path | Tracked? |
+| Item | Path | In the public repository |
 |---|---|---|
 | Protocol (human-readable, hash-frozen) | [`docs/eicu_external_v2_protocol.md`](eicu_external_v2_protocol.md) | yes |
 | Protocol (machine-readable: release checks, separation rules, cohort, bundle hashes, metrics, disclosure) | [`configs/external/eicu_external_v2.yaml`](../configs/external/eicu_external_v2.yaml) | yes |
@@ -35,8 +35,20 @@ The scored run needs two things:
 **Command to run once the release is in place:**
 
 ```bash
-/c/Users/Davon/.venvs/early-icu-stocksense/Scripts/python.exe tools/eicu_external_v2.py score --full-dir <path to the eicu-crd 2.0 files> --demo-dir data/eicu-crd-demo-2.0.1
+python tools/eicu_external_v2.py score --full-dir <path to the eicu-crd 2.0 files> --demo-dir data/eicu-crd-demo-2.0.1
 ```
+
+`score` also needs the two frozen bundles under `results/mimic_benchmark_v2/bundles/`.
+They hold MIMIC patient lists, so they are not published. A credentialed user can
+rebuild them with `tools/mimic_benchmark_v2.py refit` (see
+[`mimic_benchmark_v2.md`](mimic_benchmark_v2.md#reproduce)), but `check` accepts them
+only if every inference file matches the hashes pinned in the protocol config. A
+rebuild on another platform or library version may not match byte for byte.
+The MIMIC coverage column comes from the local
+`docs/eicu_feasibility/spec_v1/validation.json`, written by
+`tools/eicu_shared_spec.py validate` (see
+[`eicu_shared_inputs_v1.md`](eicu_shared_inputs_v1.md#reproduce)). Without it, that
+column is left empty.
 
 What `score` does, in order:
 
@@ -146,12 +158,16 @@ on a generated release, demo and bundle. It checks:
 ## Reproduce this phase
 
 ```bash
-PY=/c/Users/Davon/.venvs/early-icu-stocksense/Scripts/python.exe
+PY=python                                      # the environment from the README setup
 $PY tools/eicu_external_v2.py check
 $PY tools/eicu_external_v2.py rehearse          # writes results/eicu_external_v2/rehearsal/ (gitignored)
 $PY tools/eicu_external_v2.py score --full-dir data/eicu-crd-demo-2.0.1 --out-dir results/eicu_external_v2/gate_demo_as_full   # expected refusal
-$PY -m pytest -q -p no:cacheprovider --basetemp <scratch dir> tests
+$PY -m pytest -q tests                         # synthetic only
 ```
+
+The eICU demo is open access. Download it, with its `SHA256SUMS.txt`, from
+[PhysioNet](https://physionet.org/content/eicu-crd-demo/2.0.1/) into
+`data/eicu-crd-demo-2.0.1/` (gitignored).
 
 Measured runtimes: `check` took 3 s and `rehearse` 22 s, including the fresh-process reload. The full
 suite passed 513 tests in about 2 minutes.
@@ -181,7 +197,7 @@ The earlier MIMIC benchmark and v1 files are unchanged: `benchmark_v2.py`
 `939a0db4…`, `mimic_benchmark_v2.py` `3c1518c9…`, `shared_inputs.py` `5d3c11bc…`
 and the v1 spec `6841dc36…`.
 
-Source revision: `fe260b5` plus uncommitted files. Nothing was staged or committed.
-Commit the external-evaluation files together with the uncommitted spec v2 and
-benchmark files they depend on. Rebuilding the bundles would change their hashes and
-require a new protocol version.
+Source revision: this phase ran on `fe260b5` plus the files above, which were then
+uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
+Rebuilding the bundles would change their hashes and require a new protocol
+version.
