@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from data.split_manifest import apply_split_manifest, load_split_manifest
 from evaluation.bootstrap import paired_bootstrap_metric_difference
 from evaluation.calibration import reporting_calibration
+from evaluation.curves import summary_curves
 from evaluation.selection import file_sha256, rank_candidates, write_selection_record
 from feature_extraction.bedside_signals import (
     CONTEXT_COLUMNS, KEYS, STATIC_COLUMNS, additional_signals, admission_context,
@@ -245,11 +246,13 @@ def evaluate(out, benchmark=None):
              "manifest_sha256": meta["manifest_sha256"], "n": len(test),
              "n_positive": int(test.mortality.sum()), "metrics": metrics(test, winner),
              "calibration": reporting_calibration(test.mortality, winner),
+             "curves": summary_curves(test.mortality, winner),
              "comparisons": {}}
     for comparator in ([BASELINE, "mafnet"] if reference else [BASELINE]):
         score["comparisons"][comparator] = {
             "metrics": metrics(test, parts[comparator]),
             "calibration": reporting_calibration(test.mortality, parts[comparator]),
+            "curves": summary_curves(test.mortality, parts[comparator]),
             "paired_differences": [paired_bootstrap_metric_difference(
                 test.mortality, winner, parts[comparator], metric_name=m,
                 model_a_name=name, model_b_name=comparator, n_boot=1000, seed=42,

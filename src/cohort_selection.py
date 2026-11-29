@@ -1,5 +1,6 @@
 import pandas as pd
 from datetime import timedelta
+import json
 import os
 
 from config import hosp_path, icu_path, label_path
@@ -214,6 +215,23 @@ def print_statistics(total_patients, icu_patients, first_stays_count,
           f"{counts['final_cohort']}")
 
 
+def save_cohort_flow(output_dir, total_patients, icu_patients, first_stays_count,
+                     multiple_stays_excluded, counts):
+    """Write the aggregate cohort-flow counts used by the flow diagram."""
+    flow = {
+        "prediction_hours": OBSERVATION_HOURS,
+        "patients_in_extract": int(total_patients),
+        "patients_with_icu_stays": int(icu_patients),
+        "excluded_repeat_icu_stays": int(multiple_stays_excluded),
+        **{key: int(value) for key, value in counts.items()},
+    }
+    path = os.path.join(output_dir, "cohort_flow.json")
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(flow, handle, indent=2)
+    print(f"Cohort flow counts saved to {path}")
+    return path
+
+
 def main():
     """Main function to orchestrate the cohort selection pipeline."""
     # Setup
@@ -236,6 +254,8 @@ def main():
 
     # Print statistics
     print_statistics(total_patients, icu_patients, first_stays_count,
+                     multiple_stays_excluded, counts)
+    save_cohort_flow(output_dir, total_patients, icu_patients, first_stays_count,
                      multiple_stays_excluded, counts)
 
     print("Cohort selection completed successfully")
