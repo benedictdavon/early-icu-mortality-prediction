@@ -13,6 +13,12 @@ as `<10`, and so does any figure from which such a count could be derived.
 | `tier1_sensitivity` (3 static + 20 Tier 1 channels) | **Ready** | None. The spec validates, and both MIMIC training and the eICU demo build 126 columns and a 24 × 20 grid in the same order (column-order SHA-256 `c2afe421…`). |
 | `primary` (Tier 1 + 24 Tier 2 labs) | **Blocked** | No defensible eICU availability estimate for **lactate**. The frozen pathway rule rejects a MIMIC median taken from a faster pathway than the eICU source. The only MIMIC lactate item with training data, 50813, is in the Blood Gas category (analyzer results; median 3 min). Items 53154 (chemistry) and 52442 have no training rows. The eICU `lactate` pathway is undocumented, and its revised entry lags the draw by a median 26 min on the demo. Under the frozen rule, eICU lactate is always excluded, while MIMIC training would use it. Unblocking needs one of two things: (a) evidence of the eICU lactate pathway, or a turnaround from a matching pathway; or (b) an owner decision recorded as a new spec version, for example v2 without lactate. The other 23 labs are resolved. |
 
+**Superseded for the primary profile.** The lactate block was resolved by option (b):
+spec v2 ([`eicu_shared_inputs_v2.yaml`](../configs/external/eicu_shared_inputs_v2.yaml))
+drops lactate from both sources and leaves every other rule unchanged. The models were then
+compared and frozen under v2 ([shared-input benchmark](mimic_benchmark_v2.md)). This report
+is kept as the v1 record.
+
 **External-test readiness (separate): not ready.** Two prerequisites remain: credentialed
 eICU-CRD v2.0 access, and verified exclusion of demo patients at patient (`uniquepid`) level.
 Neither is needed to finish this spec. Demo `hospitalid` values serve only as grouping keys of

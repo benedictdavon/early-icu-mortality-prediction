@@ -7,9 +7,10 @@
 records available by that hour. Data: MIMIC-IV, first ICU stay per patient,
 restricted to patients still alive and in the ICU at hour six.
 
-**Who did what.** The question, the MIMIC-IV extract and the first pipeline
-came from a group assignment for the NYCU Artificial Intelligence Capstone 2025
-(credits [below](#acknowledgments)). Everything after that is my follow-up work:
+**Who did what.** This began as a group assignment for the NYCU Artificial
+Intelligence Capstone 2025, which supplied the research question and the
+MIMIC-IV extract (credits [below](#acknowledgments)). The original pipeline was
+built for that assignment. After the course, I did the follow-up work:
 - the leakage audit and the fixes, each with a regression test;
 - the corrected cohort and benchmark;
 - the bedside-input experiments;
