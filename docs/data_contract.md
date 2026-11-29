@@ -55,6 +55,26 @@ Outcome proxies, identifiers, and post-window columns are removed by
 `tools/validate_corrected_inputs.py` checks the cohort, feature, event and
 manifest files against each other before any model trains.
 
+## Data safety
+
+MIMIC-IV is credentialed data, and its data use agreement forbids sharing it in
+any form, including small excerpts. This repository is public, so it only holds
+code, synthetic test data and aggregate results:
+
+- Raw tables, extracted or preprocessed features, event files, split manifests,
+  row-level predictions and model files stay local (`data/` and `results/` are
+  ignored by git).
+- Notebooks are committed without outputs.
+- Published tables and figures never report a group of fewer than 10 patients.
+
+`tools/git-hooks/pre-push` enforces the first two rules. It blocks a push that
+adds data or model files or a notebook with saved outputs. Install it once per
+clone:
+
+```bash
+cp tools/git-hooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
+```
+
 ## Pipeline outputs
 
 | Artifact | Producer |

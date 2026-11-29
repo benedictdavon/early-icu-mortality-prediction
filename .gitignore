@@ -44,3 +44,7 @@ configs/*secret*.yaml
 docs/*
 !docs/feature_dictionary.csv
 !docs/*.md
+
+# Local instructions for AI coding assistants (kept out of the public repo)
+AGENTS.md
+CLAUDE.md

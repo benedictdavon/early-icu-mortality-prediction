@@ -114,8 +114,7 @@ in [`figures/figure_data.json`](figures/figure_data.json).
 
 Reference: [data contract](docs/data_contract.md), [leakage checklist](docs/leakage_checklist.md),
 [MAFNet branch features](docs/mafnet_branch_features.md), [synthetic demo](docs/demo.md),
-[original course pipeline](docs/course_pipeline.md), [references](docs/references.md),
-[contributor rules](AGENTS.md).
+[original course pipeline](docs/course_pipeline.md), [references](docs/references.md).
 
 ## Setup
 

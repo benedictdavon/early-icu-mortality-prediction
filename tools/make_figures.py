@@ -161,7 +161,7 @@ def figure_calibration(series, theme, path):
     plt.close(fig)
 
 
-# Counts of 1-9 patients are shown as "fewer than 10" (AGENTS.md: no published cell
+# Counts of 1-9 patients are shown as "fewer than 10" (project rule: no published cell
 # may describe fewer than 10 patients).
 SMALL_CELL = 10
 
