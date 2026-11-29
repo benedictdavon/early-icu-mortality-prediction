@@ -152,7 +152,7 @@ so these results are exploratory. They need to be confirmed on new patients.
 
 These steps need the corrected pipeline's outputs (`python -m pipeline run
 --profile full`), including the MAFNet checkpoint, calibrator and config. All
-results above were reproduced exactly from commit `18d3288`
+results above were reproduced exactly from commit `52d1982`
 ([record](reproducibility.md)).
 
 ```powershell
