@@ -1,0 +1,155 @@
+# External evaluation protocol (machine-readable): frozen MIMIC-trained XGBoost bundles on eICU-CRD v2.0.
+#
+# Read by tools/eicu_external_v2.py, which refuses to score if this file, the protocol document,
+# the shared-input spec or any bundle inference file differs from the hashes below.
+# Human-readable protocol: docs/eicu_external_v2_protocol.md. Contains no patient data.
+
+protocol_id: eicu_external_v2
+version: 1
+frozen_on: "2026-11-29"
+status: frozen before any full-release data was available or inspected
+
+spec:
+  path: configs/external/eicu_shared_inputs_v2.yaml
+  sha256: 37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3        # LF-normalized
+benchmark:
+  report: docs/mimic_benchmark_v2.md
+  protocol_sha256: 9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509
+
+dataset:
+  name: eICU Collaborative Research Database
+  version: "2.0"
+  source: https://physionet.org/content/eicu-crd/2.0/   # credentialed access, PhysioNet Credentialed Health Data License
+  required_tables: [patient, nurseCharting, respiratoryCharting, lab, vitalPeriodic, vitalAperiodic]
+  file_forms: [".csv.gz", ".csv"]
+  integrity: >
+    Every required table is hashed and compared with the release's own SHA256SUMS.txt. This proves the
+    files are intact copies of what that checksum file describes, not that they are v2.0. The observed
+    SHA256SUMS.txt hash is recorded in the output.
+  identity_checks:                 # PhysioNet eICU-CRD 2.0 page (read 2026-11-29); only approximate counts are published
+    hospitals_exact: 208           # "Patients were admitted to one of 335 units at 208 hospitals"
+    unit_stays_more_than: 200000   # "over 200 thousand patient unit encounters"
+    patients_more_than: 139000     # "for over 139 thousand unique patients"
+    discharge_years_within: [2014, 2015]   # "admitted between 2014 and 2015"; non-null hospitaldischargeyear values
+  identity_limits: >
+    The exact stay and patient counts and the full release's SHA256SUMS.txt are not public, so release
+    identity rests on these published facts plus the demo-to-full identifier audit below.
+
+demo:
+  name: eICU-CRD Demo
+  version: "2.0.1"
+  local_dir: data/eicu-crd-demo-2.0.1
+  sha256sums_sha256: eadde92e7e73248ce1c70e99fa8499c61c7239d6e7b32d1b4cf4746814870e21   # raw bytes, verified 2026-11-29
+  optional_files: [sqlite/eicu_v2_0_1.sqlite3.gz]    # listed in SHA256SUMS.txt; not needed and not downloaded
+  derivation: '"derived from eICU Collaborative Research Database v2.0"; "Hospital and unit identifiers have also been removed"'
+
+separation:
+  goal: no patient in the demo contributes any stay to the external cohort
+  outcome_columns_never_read: [hospitaldischargestatus, unitdischargestatus, hospitaldischargelocation, unitdischargelocation]
+  identity_fields:                 # must agree exactly between a demo stay and the full-release stay with the same patientunitstayid
+    - uniquepid
+    - patienthealthsystemstayid
+    - gender
+    - age
+    - ethnicity
+    - admissionheight
+    - admissionweight
+    - hospitaladmitoffset
+    - hospitaladmitsource
+    - hospitaldischargeyear
+    - hospitaldischargeoffset
+    - unittype
+    - unitadmitsource
+    - unitvisitnumber
+    - unitstaytype
+    - unitdischargeoffset
+  site_fields_reported_only: [hospitalid, wardid]   # the demo removed or changed site identifiers; agreement is reported, not required
+  pass_when:
+    - every demo patientunitstayid exists in the full release
+    - no identity field disagrees on any matched stay (missing must match missing)
+    - every demo hospitalization (patienthealthsystemstayid) maps to one uniquepid in the full release, the same as in the demo
+    - every demo uniquepid maps to exactly one full-release uniquepid
+  exclusion: every full-release stay of every demo uniquepid, including stays absent from the demo
+  on_failure: stop; no full-release outcome is read or scored
+
+cohort:
+  order:
+    - "A0: all unit stays in the full release"
+    - "A1: remove every stay of every demo patient (uniquepid)"
+    - "A2: first qualifying ICU unit stay per patient (spec v2 cohort.eicu, external.eicu_adapter.select_index_stays)"
+    - "A3: drop patients whose first stay is ambiguous (ambiguous hospital order or index visit not 1)"
+    - "A4: stay has records in nurseCharting, vitalPeriodic or vitalAperiodic"
+    - "A5: unit discharge offset >= 360 min (exactly 360 kept)"
+    - "A6: no death before minute 360 (Expired discharge offset < 360 excluded)"
+    - "A7: outcome known (hospitaldischargestatus Expired -> 1, Alive -> 0; anything else excluded, never a survivor)"
+    - "A8: adult: recorded age < 18 excluded after the outcome step; missing age kept"
+  implementation: external.shared_inputs.eicu_cohort(spec v2) applied to the full release minus demo patients
+  primary_denominator: A8, every stay scored by both bundles (no exclusion for missing inputs)
+
+inputs:
+  builders: external.shared_inputs (eicu_chart_events, eicu_lab_events rule two_term, eicu_static) -> external.benchmark_v2.build_inputs
+  lab_availability: "v2 proxy: available = max(labresultrevisedoffset, labresultoffset + frozen MIMIC median); unresolved -> excluded"
+  read_window: rows with observation offset outside [0, 360] are dropped while reading (they can never be eligible)
+  checks_before_inference: [bundle file hashes, bundle spec hash == spec v2, tabular column names and order, temporal channel order, lactate absent, excluded inputs absent]
+
+bundles:
+  primary:
+    dir: results/mimic_benchmark_v2/bundles/xgboost_primary
+    role: primary analysis (Tier 1 + 23 labs)
+    files:         # SHA-256 of raw bytes
+      members.json: 93c0728a3c38729b8eae2ebb27b9d3e9a33e07725c3abc8a3f2a41094ef06793
+      bundle.json: 7a42d8798cd6db820658082310066af93495e9cdef557279f720065e2d7a9bdd
+      xgboost_seed1.json: 35b7a3917e852a360ae4454ab8d56fbd53e5189286d6eac570c91e0a0e5fa27f
+      xgboost_seed2.json: e26be96b527fd214b04bbbba8c4738c379bfabccdb26ec2075fddedcb285959d
+      xgboost_seed3.json: d4e1fe88aefda1177eb7e698a3390f1cf0f3ffa84d754c7474eb5201deb2b025
+      xgboost_seed1.joblib: 5bd623bec4c1aadd6aa4cbdba56d3a25690295f1aae51c3416c4214c5081c9c6
+      xgboost_seed2.joblib: 16b7a4c65b4a6daa9eb346217e167d7813497717bc58a42d82c87b0e33cfc1fa
+      xgboost_seed3.joblib: 7c89785f45a7a29a3ab9e8126eef4473fd07236b51828c530c0ab9c84a96b8a0
+  tier1_sensitivity:
+    dir: results/mimic_benchmark_v2/bundles/xgboost_tier1_sensitivity
+    role: prespecified sensitivity (Tier 1 only; no lab-turnaround proxy)
+    files:
+      members.json: 93c0728a3c38729b8eae2ebb27b9d3e9a33e07725c3abc8a3f2a41094ef06793
+      bundle.json: 2b3f1bb86a33396924cdfbb510337a20af98202e54e64e32b7c8ac2ffaa1ad23
+      xgboost_seed1.json: ac441ba6bec4d8da00a1fce78bb28af8e50bd562d760f1150c82d06a2daefb34
+      xgboost_seed2.json: 66323a81c08abfcfee9388386070e55d06c6155f8589f61faf2a5092cd781b30
+      xgboost_seed3.json: 48113af308e7f9910542ea2360f8b3d190d63c13ea7f0b50a4f5e85756c1df39
+      xgboost_seed1.joblib: 2a9e5e2de6f53fcfef472e236b2fdf7d4a1cefdf480d47deb317b2f508315f34
+      xgboost_seed2.joblib: ee196aa98dcebaeae22763d617e0d2a9c2c81d82af584d4c4f4a48ac76aa1a9c
+      xgboost_seed3.joblib: 6fbe07a31cc853ac6b547382a17e48a3f34cda6ea5e4012e12bf20d678ad5723
+  frozen: weights, preprocessing and the original MIMIC Platt calibrators are used as saved; nothing is refit or recalibrated
+
+analyses:
+  primary: {cohort: A8, bundles: [primary, tier1_sensitivity], label: "primary cohort"}
+  sensitivities:
+    S1_coincident_entry:
+      cohort: subset of A8
+      rule: spec v2 sensitivity.coincident_entry_feeds (stay level; flag (hospitalid, channel group) pairs whose in-window rows all have entry == observation offset or number < 20; drop stays with an eligible Tier 1 observation from a flagged pair)
+      outcome_free: true
+    stepdown_removed:
+      cohort: A0-A8 rerun with unitstaytype 'stepdown/other' removed before the first-stay choice (spec v2 sensitivity.stepdown_other)
+      note: a different population, not a subset of A8; its own denominator
+  population_vs_profile: >
+    Profile differences (primary bundle vs Tier 1 bundle) are always computed on the same patients of one
+    cohort. Results from S1 and the stepdown cohort are labelled with their own denominators and are never
+    differenced against the primary cohort.
+
+metrics:
+  primary: average precision (AP) of the primary bundle on the primary cohort
+  reported_per_cohort_and_bundle: [n, deaths, prevalence, AP, AUROC, Brier score, mean predicted risk, observed risk, calibration intercept, calibration slope, reliability plot]
+  calibration_intercept_slope: logistic recalibration of logit(p) (evaluation.calibration.calibration_intercept_slope); intercept and slope as observed
+  reliability: equal-count risk bins (10 requested), adjacent bins merged until each has >= 10 deaths and >= 10 survivors
+  paired_profile_difference: primary bundle minus Tier 1 bundle, same patients, for AP (headline), AUROC and Brier
+  bootstrap: {n_boot: 1000, unit: uniquepid (one stay per patient), seed: 20261129, interval: percentile 95%, one-class resamples skipped and counted}
+  one_class_subsets: AP, AUROC and calibration slope are reported as not estimable, never as numbers
+  recalibration: none; any recalibration or model update is a separate study
+
+disclosure:
+  min_cell: 10
+  rules:
+    - no published count, or cell behind a rate, describes 1-9 patients (0 is published)
+    - cohort flow merges an exclusion step of 1-9 stays into the next step so the count cannot be recovered by subtraction
+    - a restricted cohort (S1, stepdown) is published only if it, its removed or added patients, and their deaths are each 0 or >= 10 relative to the primary cohort
+    - feature coverage is published only when both the covered and uncovered stays are 0 or >= 10
+    - reliability bins hold >= 10 deaths and >= 10 survivors
+  row_level_outputs: results/eicu_external_v2/ (gitignored); never copied into docs
