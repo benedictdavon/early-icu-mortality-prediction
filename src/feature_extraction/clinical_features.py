@@ -67,7 +67,7 @@ def add_clinical_derived_features(features_df):
     
     if len(sirs_cols_present) > 0:
         df['sirs_criteria_count'] = df[sirs_cols_present].sum(axis=1)
-        df['sirs_criteria_count'].fillna(0, inplace=True)
+        df['sirs_criteria_count'] = df['sirs_criteria_count'].fillna(0)
     
     # Shock index (Heart Rate / Systolic BP) - predictor of mortality
     if all(col in df.columns for col in ['heart_rate_mean', 'sbp_mean']):
@@ -245,7 +245,7 @@ def create_clinical_interaction_features(df):
     if all(col in df.columns for col in ['heart_rate_max', 'sbp_min']):
         df['hr_sbp_ratio'] = df['heart_rate_max'] / df['sbp_min'].replace(0, np.nan)
         # Replace infinities with NaNs to be handled by imputation later
-        df['hr_sbp_ratio'].replace([np.inf, -np.inf], np.nan, inplace=True)
+        df['hr_sbp_ratio'] = df['hr_sbp_ratio'].replace([np.inf, -np.inf], np.nan)
         created_features.append('hr_sbp_ratio')
     
     # 8. SIRS criteria × Lactate - sepsis risk indicator
