@@ -89,7 +89,12 @@ The corrected MAFNet benchmark, averaged over three seeds, is in
   differ between hospitals.
 - Calibration was only measured on this cohort's test set. Predicted risks will
   drift in a new population, and no clinical decision threshold has been set.
-- Performance has not been evaluated by subgroup for the current models.
+- Subgroup results ([subgroup analysis](docs/subgroup_analysis.md)): AUROC is
+  0.81 to 0.89 across age groups, sexes and first ICU units, and calibration is
+  close in most groups. A single risk threshold flags a much smaller share of
+  deaths in low-mortality groups (67% under age 50 and 46% in the CVICU, against
+  90% at 80 and over). The CCU predictions are too compressed (slope 1.27). Race
+  and ethnicity and combinations of groups were not analyzed.
 - The demo uses synthetic data. Reproducing the real results needs MIMIC-IV
   access. Raw records, patient-level predictions and model files stay local.
 

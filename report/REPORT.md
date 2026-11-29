@@ -23,8 +23,9 @@ corrected cohort, adding structured bedside assessments raised test AP to 0.644
 and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.120 to 0.175). A
 follow-up ensemble reached AP 0.650 and AUROC 0.863, but that further gain is
 within the bootstrap noise. The ensembles are well calibrated (Brier 0.0995,
-calibration slope 1.03). Rerunning the published code reproduced every reported
-number exactly.
+calibration slope 1.03), and discrimination holds across age groups, sexes and
+first ICU units (AUROC 0.81 to 0.89). Rerunning the published code reproduced
+every reported number exactly.
 
 **Conclusion.** Adding clinical inputs improved the models far more than changing
 the model type. Neurologic assessments charted in the first hours contributed the
@@ -176,7 +177,42 @@ Predicting the base rate for everyone gives a Brier score of 0.149. Both
 ensembles have slopes near 1 and an expected calibration error of about 0.02.
 They slightly under-predict overall, most in the 20–30% predicted-risk band.
 
-### 6.5 Medication orders
+### 6.5 Subgroups
+
+The frozen models were scored within age groups, sexes and first ICU units on
+the 3,331 test patients. The screening threshold was set on validation to flag
+80% of deaths and then applied unchanged. Groups or counts below 10 patients are
+not reported. Trajectory-hybrid results:
+
+| Group | Patients | Mortality | AUROC (95% CI) | Observed / predicted | Sensitivity at threshold |
+|---|---:|---:|---:|---:|---:|
+| All patients | 3,331 | 18.2% | 0.863 (0.848–0.879) | 1.08 | 0.82 |
+| Age under 50 | 508 | 7.7% | 0.872 (0.794–0.934) | 0.87 | 0.67 |
+| Age 50–64 | 871 | 13.9% | 0.856 (0.818–0.890) | 1.14 | 0.75 |
+| Age 65–79 | 1,134 | 17.8% | 0.853 (0.822–0.884) | 1.13 | 0.79 |
+| Age 80+ | 818 | 29.8% | 0.827 (0.797–0.855) | 1.06 | 0.90 |
+| Female | 1,528 | 19.9% | 0.852 (0.828–0.878) | 1.06 | 0.84 |
+| Male | 1,803 | 16.7% | 0.873 (0.851–0.892) | 1.11 | 0.80 |
+| MICU | 637 | 20.7% | 0.817 (0.774–0.855) | 1.15 | 0.78 |
+| MICU/SICU | 560 | 22.5% | 0.846 (0.811–0.881) | 1.05 | 0.89 |
+| SICU | 528 | 23.7% | 0.873 (0.833–0.909) | 1.16 | 0.86 |
+| TSICU | 424 | 18.2% | 0.810 (0.747–0.870) | 1.01 | 0.78 |
+| CVICU | 592 | 5.9% | 0.880 (0.821–0.937) | 1.18 | 0.46 |
+| CCU | 358 | 19.0% | 0.894 (0.857–0.928) | 0.95 | withheld |
+| Neuro SICU | 107 | 34.6% | 0.835 (0.744–0.918) | 1.12 | withheld |
+
+Discrimination is similar across groups. It is lowest in patients 80 and over
+and in the MICU, partly because age and unit already explain some of the risk
+those groups share. Calibration is close to the overall mild under-prediction
+in most groups, and the CCU predictions are too compressed (slope 1.27). The
+clearest gap is at the threshold: one cut-off flags 90% of deaths in the oldest
+group but 67% in patients under 50 and 46% in the CVICU, where mortality is
+5.9%. The trajectory hybrid's small gain over the bedside ensemble is spread
+evenly across groups. The pooled Neuro intermediate and stepdown units (125
+patients) had too few deaths to evaluate. Details:
+[subgroup_analysis.md](../docs/subgroup_analysis.md).
+
+### 6.6 Medication orders
 
 Adding verified medication orders to the trajectory hybrid raised validation AP
 from 0.657 to 0.664 (a gain of 0.007, 95% CI 0.002 to 0.012). Two other ideas
@@ -199,8 +235,9 @@ information in the time series.
   earlier development, so all results are exploratory.
 - The data come from a single center. Documentation habits and mortality rates
   differ between hospitals.
-- Performance by age, sex and unit type has not been evaluated for the final
-  models.
+- The subgroup analysis covers age, sex and first ICU unit one at a time.
+  Race and ethnicity, insurance, language and combinations of groups were not
+  analyzed, and several units have fewer than 40 deaths.
 - The model only sees the first six hours, so it cannot account for later
   deterioration.
 - The medication result is on validation patients, who were also used for early
@@ -209,8 +246,8 @@ information in the time series.
 ### Future work
 
 The next steps are to score the saved models on a new MIMIC-IV extract or on
-eICU, to evaluate performance and calibration by subgroup, and to test admission
-reason once a source with reliable timestamps is available.
+eICU, to check whether the subgroup gaps in sensitivity persist there, and to
+test admission reason once a source with reliable timestamps is available.
 
 ## 8. Reproducibility
 
