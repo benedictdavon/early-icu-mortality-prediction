@@ -99,3 +99,14 @@ def test_make_figures_rejects_metrics_without_curves(tmp_path):
     paths["bedside"].write_text(json.dumps(stale), encoding="utf-8")
     with pytest.raises(ValueError, match="rerun the evaluate step"):
         make_figures.load_series(paths["bedside"], paths["trajectory"])
+
+
+def test_flow_counts_below_ten_are_suppressed():
+    import make_figures
+
+    flow = {"prediction_hours": 6, "excluded_no_records": 5, "excluded_died_before_prediction": 148,
+            "excluded_left_icu_before_prediction": 0}
+    shown = make_figures.suppress_small_counts(flow)
+    assert shown == {"prediction_hours": 6, "excluded_no_records": "<10",
+                     "excluded_died_before_prediction": 148, "excluded_left_icu_before_prediction": 0}
+    assert make_figures._count(shown["excluded_no_records"]) == "fewer than 10"

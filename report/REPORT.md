@@ -49,7 +49,7 @@ The whole study runs from one command, `python -m pipeline run --profile full`, 
    | ICU stays loaded | 21,347 |
    | Excluded: repeat ICU stays | 4,031 |
    | First ICU stays (one per patient) | 17,316 |
-   | Excluded: no charted records | 5 |
+   | Excluded: no charted records | fewer than 10 |
    | Excluded: left the ICU before 6 h | 512 |
    | Excluded: died before 6 h | 148 |
    | **Final cohort** | **16,651** |

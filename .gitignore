@@ -22,7 +22,11 @@ data/
 # Source package under src/data, not a data directory.
 !src/data/
 results/
-figures/
+figures/*
+# README figures drawn from aggregate outputs by tools/make_figures.py
+!figures/*_light.png
+!figures/*_dark.png
+!figures/figure_data.json
 artifacts/
 checkpoints/
 /models/

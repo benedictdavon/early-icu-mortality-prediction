@@ -89,12 +89,6 @@ def _style_axes(ax, theme):
     ax.yaxis.label.set_color(theme["text2"])
 
 
-def _legend(ax, theme, loc):
-    legend = ax.legend(loc=loc, frameon=False, fontsize=9, handlelength=1.6, borderaxespad=0.6)
-    for text in legend.get_texts():
-        text.set_color(theme["text"])
-
-
 def figure_roc_pr(series, theme, path):
     fig, (roc_ax, pr_ax) = plt.subplots(1, 2, figsize=(10, 4.4), facecolor=theme["surface"])
     prevalence = None
@@ -111,9 +105,9 @@ def figure_roc_pr(series, theme, path):
     roc_ax.plot([0, 1], [0, 1], color=theme["muted"], linewidth=1, label="Chance")
     pr_ax.axhline(prevalence, color=theme["muted"], linewidth=1,
                   label=f"Prevalence ({prevalence:.1%})")
-    for ax, title, xlabel, ylabel, loc in [
-        (roc_ax, "ROC curve", "False positive rate", "True positive rate", "lower right"),
-        (pr_ax, "Precision-recall curve", "Recall (sensitivity)", "Precision", "upper right"),
+    for ax, title, xlabel, ylabel in [
+        (roc_ax, "ROC curve", "False positive rate", "True positive rate"),
+        (pr_ax, "Precision-recall curve", "Recall (sensitivity)", "Precision"),
     ]:
         _style_axes(ax, theme)
         ax.set_xlim(0, 1)
@@ -121,12 +115,15 @@ def figure_roc_pr(series, theme, path):
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.set_title(title, color=theme["text"], fontsize=11, loc="left", pad=10)
-        _legend(ax, theme, loc)
+        legend = ax.legend(loc="upper left", bbox_to_anchor=(0, -0.2), frameon=False, fontsize=9,
+                           handlelength=1.6, borderaxespad=0)
+        for text in legend.get_texts():
+            text.set_color(theme["text"])
     n = next(iter(series.values()))["curves"]["n"]
     fig.text(0.01, 0.985, f"Test-set discrimination, {n:,} patients", color=theme["text"],
              fontsize=12, ha="left", va="top")
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    fig.savefig(path, dpi=160, facecolor=theme["surface"])
+    fig.savefig(path, dpi=160, facecolor=theme["surface"], bbox_inches="tight", pad_inches=0.25)
     plt.close(fig)
 
 
@@ -155,7 +152,7 @@ def figure_calibration(series, theme, path):
     keys = [Line2D([], [], color=h.get_color(), linewidth=h.get_linewidth(),
                    marker=h.get_marker() if h.get_marker() not in (None, "None") else None,
                    markersize=6) for h in handles]
-    legend = ax.legend(keys, labels, loc="upper left", bbox_to_anchor=(0, -0.13), frameon=False,
+    legend = ax.legend(keys, labels, loc="upper left", bbox_to_anchor=(0, -0.17), frameon=False,
                        fontsize=9, numpoints=1, handlelength=1.6, borderaxespad=0)
     for text in legend.get_texts():
         text.set_color(theme["text"])
@@ -164,16 +161,35 @@ def figure_calibration(series, theme, path):
     plt.close(fig)
 
 
+# Counts of 1-9 patients are shown as "fewer than 10" (AGENTS.md: no published cell
+# may describe fewer than 10 patients).
+SMALL_CELL = 10
+
+
+def suppress_small_counts(flow: dict) -> dict:
+    """Replace counts between 1 and 9 with the string "<10"."""
+    return {
+        key: "<10" if (key != "prediction_hours" and isinstance(value, int) and 0 < value < SMALL_CELL)
+        else value
+        for key, value in flow.items()
+    }
+
+
+def _count(value) -> str:
+    return "fewer than 10" if value == "<10" else f"{value:,}"
+
+
 def flow_steps(flow: dict, split_counts: dict | None) -> list[tuple[str, str | None]]:
     hours = flow.get("prediction_hours", 6)
     steps = [
-        (f"{flow['patients_with_icu_stays']:,} patients with ICU stays", None),
+        (f"{flow['first_icu_stays'] + flow['excluded_repeat_icu_stays']:,} ICU stays"
+         f" ({flow['patients_with_icu_stays']:,} patients)", None),
         (f"{flow['first_icu_stays']:,} first ICU stays",
          f"{flow['excluded_repeat_icu_stays']:,} repeat stays excluded"),
         (f"{flow['final_cohort']:,} eligible at hour {hours}",
-         f"{flow['excluded_no_records']:,} no charted records\n"
-         f"{flow['excluded_left_icu_before_prediction']:,} left the ICU before hour {hours}\n"
-         f"{flow['excluded_died_before_prediction']:,} died before hour {hours}"),
+         f"{_count(flow['excluded_no_records'])} with no charted records\n"
+         f"{_count(flow['excluded_left_icu_before_prediction'])} left the ICU before hour {hours}\n"
+         f"{_count(flow['excluded_died_before_prediction'])} died before hour {hours}"),
     ]
     if split_counts:
         steps.append((
@@ -232,7 +248,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     series = load_series(args.bedside_metrics, args.trajectory_metrics)
-    flow = json.loads(args.cohort_flow.read_text(encoding="utf-8"))
+    flow = suppress_small_counts(json.loads(args.cohort_flow.read_text(encoding="utf-8")))
     split_counts = split_counts_from_meta(args.split_manifest_meta)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     written = []

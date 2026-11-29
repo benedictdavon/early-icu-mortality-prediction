@@ -68,7 +68,28 @@ deaths), except where marked.
 partition during earlier development, so no fully independent holdout exists. A
 fresh patient cohort is needed to confirm these numbers.
 
+### Figures
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/roc_pr_dark.png">
+  <img alt="ROC and precision-recall curves on 3,331 test patients for the trajectory hybrid, bedside ensemble, LightGBM baseline and MAFNet-T+S" src="figures/roc_pr_light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/calibration_dark.png">
+  <img alt="Calibration curves on the test set: observed mortality against mean predicted risk in ten equal-count bins of 333 patients" src="figures/calibration_light.png">
+</picture>
+
+The figures are drawn by `tools/make_figures.py` from aggregate outputs only:
+curves resampled on a fixed grid and calibration bins of 333 patients each.
+Their numbers are in [`figures/figure_data.json`](figures/figure_data.json).
+
 ## Approach
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/cohort_flow_dark.png">
+  <img alt="Cohort selection: 21,347 ICU stays, 17,316 first stays, 16,651 eligible at hour six, split 9,990 / 3,330 / 3,331" src="figures/cohort_flow_light.png">
+</picture>
 
 1. **Cohort.** First ICU stay per patient. Patients must be alive and still in the
    ICU at hour six. The label is death during the index hospital admission.
@@ -167,6 +188,16 @@ $env:ICU_TRAJECTORY_ROOT = (Get-Location).Path
 1. Run the [bedside and trajectory benchmarks](docs/bedside_benchmark.md#reproduce-the-run).
 2. Follow the [cohort and medication commands](docs/cohort_admission_reason.md#reproduce-the-experiments) to verify the archived predictions, run the training folds and compare the hybrid models.
 3. Before scoring any new challenger on an additional patient extract, follow the [reservation and evaluation procedure](docs/cohort_admission_reason.md#run-with-additional-authorized-data).
+
+**Figures.** After the bedside and trajectory `evaluate` steps, redraw the README
+figures from their aggregate outputs:
+
+```bash
+python tools/make_figures.py --bedside-metrics results/bedside/test_metrics.json \
+  --trajectory-metrics results/trajectory/test_metrics.json \
+  --cohort-flow $ICU_DATA_DIR/processed/cohort_flow.json \
+  --split-manifest-meta $ICU_DATA_DIR/processed/split_manifest.json --output-dir figures
+```
 
 Raw tables, patient-level features, split manifests, predictions and fitted models
 stay local. This repository holds only code, synthetic test fixtures and
