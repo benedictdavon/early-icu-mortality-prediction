@@ -326,3 +326,69 @@ def platt_calibration_summary(
         **calibration_summary(y_true, probabilities, n_bins=n_bins),
         **calibrator.to_metadata(),
     }
+
+
+# Smallest number of patients any published calibration bin may describe.
+MIN_PUBLISHED_BIN_SIZE = 10
+
+
+def quantile_calibration_curve(
+    y_true,
+    p_pred,
+    n_bins: int = 10,
+    min_bin_size: int = MIN_PUBLISHED_BIN_SIZE,
+) -> list[dict]:
+    """Reliability curve with equal-count bins of predicted risk.
+
+    Fixed-width bins can isolate a handful of high-risk patients. Equal-count bins
+    keep every bin at `min_bin_size` patients or more, so the curve is safe to
+    publish as an aggregate. The number of bins shrinks when there are too few rows.
+    """
+    y = np.asarray(y_true).astype(int)
+    p = np.asarray(p_pred).astype(float)
+    if len(y) != len(p):
+        raise ValueError("y_true and p_pred must have the same length")
+    n_bins = min(int(n_bins), len(y) // int(min_bin_size))
+    if n_bins < 1:
+        raise ValueError(
+            f"need at least {min_bin_size} rows for a publishable calibration curve"
+        )
+    order = np.argsort(p, kind="mergesort")
+    rows = []
+    for index, members in enumerate(np.array_split(order, n_bins)):
+        rows.append(
+            {
+                "bin": int(index),
+                "n": int(len(members)),
+                "mean_predicted_probability": float(np.mean(p[members])),
+                "observed_event_rate": float(np.mean(y[members])),
+            }
+        )
+    return rows
+
+
+def reporting_calibration(
+    y_true,
+    p_pred,
+    n_bins: int = 10,
+    min_bin_size: int = MIN_PUBLISHED_BIN_SIZE,
+) -> dict:
+    """Aggregate calibration metrics for a results report.
+
+    Returns the Brier score, fixed-width expected calibration error, the observed
+    and mean predicted event rates (calibration-in-the-large), logistic
+    recalibration intercept and slope, and an equal-count reliability curve. No
+    row-level values are included.
+    """
+    y = np.asarray(y_true).astype(int)
+    p = np.asarray(p_pred).astype(float)
+    return {
+        "brier_score": float(brier_score_loss(y, p)),
+        "expected_calibration_error": expected_calibration_error(y, p, n_bins=n_bins),
+        "observed_event_rate": float(np.mean(y)),
+        "mean_predicted_probability": float(np.mean(p)),
+        **calibration_intercept_slope(y, p),
+        "reliability_curve": quantile_calibration_curve(
+            y, p, n_bins=n_bins, min_bin_size=min_bin_size
+        ),
+    }

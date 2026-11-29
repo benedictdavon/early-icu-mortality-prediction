@@ -58,17 +58,19 @@ differences, and threshold metrics (precision, recall, F1, specificity, NPV).
 
 Test split, 3,331 patients, 606 deaths:
 
-| Model | AP | AUROC |
-|---|---:|---:|
-| Trajectory hybrid | 0.6501 | 0.8631 |
-| Bedside ensemble | 0.6444 | 0.8615 |
-| LightGBM on the original measurement channels | 0.4981 | 0.8021 |
-| MAFNet-T+S (validation-selected checkpoint) | 0.4738 | 0.7803 |
+| Model | AP | AUROC | Brier | Calibration slope |
+|---|---:|---:|---:|---:|
+| Trajectory hybrid | 0.6501 | 0.8631 | 0.0995 | 1.03 |
+| Bedside ensemble | 0.6444 | 0.8615 | 0.1007 | 1.10 |
+| LightGBM on the original measurement channels | 0.4981 | 0.8021 | 0.1202 | 0.88 |
+| MAFNet-T+S (validation-selected checkpoint) | 0.4738 | 0.7803 | 0.1233 | 0.96 |
 
 The bedside ensemble's AP advantage over the LightGBM baseline is +0.146 (95%
 CI 0.120 to 0.175). The trajectory hybrid's gain over the bedside ensemble is
-not significant (+0.0057 AP, 95% CI −0.0031 to 0.0154). Details:
-[`docs/bedside_benchmark.md`](docs/bedside_benchmark.md).
+not significant (+0.0057 AP, 95% CI −0.0031 to 0.0154). Both ensembles are well
+calibrated (expected calibration error about 0.02) but slightly under-predict
+overall: 16.8% mean predicted risk against 18.2% observed for the trajectory
+hybrid. Details: [`docs/bedside_benchmark.md`](docs/bedside_benchmark.md#calibration).
 
 On the same 3,330 validation patients, the medication challenger scored 0.6640
 AP and 0.8636 AUROC against 0.6572 and 0.8617 for the trajectory hybrid. The
@@ -86,9 +88,9 @@ The corrected MAFNet benchmark (mean across seeds 1, 2 and 3) is in
   a test partition during earlier development, so all results are exploratory.
 - Single-source retrospective data; ordering practices, charting and outcome
   prevalence differ between sites.
-- The experiments measure ranking performance. They establish neither
-  calibrated absolute risks for a new population nor a threshold for clinical
-  action.
+- Calibration was measured on the development cohort's test split only. Absolute
+  risks will drift in a new population, and no threshold for clinical action is
+  established.
 - Subgroup performance has not been evaluated for the current models.
 - The runnable demo uses synthetic data only; the real results need restricted
   MIMIC-IV access. Raw records, patient-level predictions and model artifacts

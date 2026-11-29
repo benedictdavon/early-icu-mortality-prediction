@@ -160,3 +160,44 @@ def test_selected_threshold_is_applied_unchanged_to_test():
     assert metrics["threshold"] == selected_threshold
     assert metrics["tp"] == 2
     assert metrics["fn"] == 1
+
+
+def test_quantile_calibration_curve_keeps_every_bin_publishable():
+    from evaluation.calibration import quantile_calibration_curve
+
+    rng = np.random.default_rng(0)
+    p = rng.beta(1, 5, size=1003)
+    y = rng.binomial(1, p)
+    rows = quantile_calibration_curve(y, p, n_bins=10, min_bin_size=10)
+    assert len(rows) == 10
+    assert sum(row["n"] for row in rows) == 1003
+    assert min(row["n"] for row in rows) >= 100
+    assert set(rows[0]) == {"bin", "n", "mean_predicted_probability", "observed_event_rate"}
+    means = [row["mean_predicted_probability"] for row in rows]
+    assert means == sorted(means)
+
+
+def test_quantile_calibration_curve_shrinks_bins_for_small_samples():
+    from evaluation.calibration import quantile_calibration_curve
+
+    p = np.linspace(0.05, 0.95, 35)
+    y = (p > 0.5).astype(int)
+    rows = quantile_calibration_curve(y, p, n_bins=10, min_bin_size=10)
+    assert len(rows) == 3
+    assert min(row["n"] for row in rows) >= 10
+    with pytest.raises(ValueError):
+        quantile_calibration_curve(y[:9], p[:9], min_bin_size=10)
+
+
+def test_reporting_calibration_on_well_calibrated_risk():
+    from evaluation.calibration import reporting_calibration
+
+    rng = np.random.default_rng(1)
+    p = rng.uniform(0.02, 0.9, size=20000)
+    y = rng.binomial(1, p)
+    summary = reporting_calibration(y, p)
+    assert abs(summary["calibration_slope"] - 1.0) < 0.1
+    assert abs(summary["calibration_intercept"]) < 0.1
+    assert summary["expected_calibration_error"] < 0.02
+    assert abs(summary["observed_event_rate"] - summary["mean_predicted_probability"]) < 0.01
+    assert len(summary["reliability_curve"]) == 10

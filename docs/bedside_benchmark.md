@@ -44,6 +44,31 @@ The 3,331 test patients included 606 deaths (18.19%). Model selection was writte
 
 The prior repaired benchmark reported mean test AP 0.4857 and AUROC 0.7852 across its three MAFNet-T+S seeds. The paired comparison above uses the single checkpoint included in the ensemble. Patients in this cohort appeared in test partitions examined during earlier development. These results describe an exploratory within-cohort improvement. Independent patients are needed to estimate generalization.
 
+## Calibration
+
+The same 3,331 test patients. Predicting the overall mortality rate for every
+patient would give a Brier score of 0.149.
+
+| Model | Brier score | Expected calibration error | Calibration slope | Mean predicted risk | Observed mortality |
+|---|---:|---:|---:|---:|---:|
+| Trajectory hybrid | 0.0995 | 0.019 | 1.03 | 16.8% | 18.2% |
+| Bedside ensemble | 0.1007 | 0.020 | 1.10 | 17.3% | 18.2% |
+| LightGBM on the original measurement channels | 0.1202 | 0.019 | 0.88 | 18.0% | 18.2% |
+| MAFNet-T+S (Platt-calibrated) | 0.1233 | 0.015 | 0.96 | 18.5% | 18.2% |
+
+The ensembles are well calibrated. Calibration slopes near 1 mean their risk
+estimates are neither too extreme nor too compressed, and the expected
+calibration error is about two percentage points. Both ensembles slightly
+under-predict overall (16.8% and 17.3% mean predicted risk against 18.2%
+observed). The gap is largest for patients predicted at 20-30% risk, where
+observed mortality was about 30%. The ensembles average probabilities with fixed
+weights and were not recalibrated afterwards.
+
+Slopes come from a logistic regression of the outcome on the logit of the
+predicted risk. Expected calibration error uses ten fixed-width risk bins. The
+reliability curve in `test_metrics.json` uses ten equal-count bins of 333 patients
+each, and no published bin describes fewer than ten patients.
+
 ## Reproduce the run
 
 Start with the authorized raw tables and the processed artifacts from the corrected pipeline (`python -m pipeline run --profile full`), including its split manifest and observation rules. `ICU_CORRECTED_ROOT` is this checkout. The MAFNet replay also needs that run's checkpoint, calibrator and config. These results were reproduced exactly from commit `18d3288`; see the [reproducibility record](reproducibility.md). The PowerShell commands use empty output directories. For a completed run, use its existing artifacts or choose new output paths.
