@@ -5,8 +5,9 @@
 #   cp tools/git-hooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
 #
 # Blocks a push when any commit being pushed:
-#   1. descends from the pre-2026-11-28 history, whose notebook outputs exposed
-#      MIMIC rows (main was rewritten to remove them);
+#   1. descends from the history before the 2026-11-29 rewrite. main was rewritten
+#      twice, to remove notebook outputs that exposed MIMIC rows and then course
+#      PDFs and student ID numbers;
 #   2. contains a Jupyter notebook with saved outputs;
 #   3. adds or modifies a data, prediction, or model artifact file.
 # Do not bypass with --no-verify. Fix the commit instead.
@@ -14,9 +15,9 @@
 remote="$1"
 zero=0000000000000000000000000000000000000000
 
-# Original (pre-rewrite) commit that first added notebook outputs with patient
-# rows. Every leaked commit descends from it.
-leaked_history="871c3d687416aa510321cab2b49a36006a86fca1"
+# First commit of the original history. Every commit from before the rewrites
+# descends from it; the rewritten history does not.
+leaked_history="283e3712468fd96445544ff7082902e9f6b856ff"
 
 # Paths that must never be pushed. Synthetic fixtures and the feature
 # dictionary are the only CSVs allowed.
@@ -35,7 +36,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     if git cat-file -e "${leaked_history}^{commit}" 2>/dev/null &&
         git merge-base --is-ancestor "$leaked_history" "$local_sha"; then
         fail "$local_ref is built on the old history that leaked MIMIC rows."
-        fail "  Rebase only your own commits: git rebase --onto origin/main a6a0479 <branch>"
+        fail "  Rebase only your own commits onto origin/main: git rebase --onto origin/main <old-base> <branch>"
         continue
     fi
 

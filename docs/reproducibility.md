@@ -6,7 +6,7 @@ runs. All of them matched exactly.
 
 ## What was rerun
 
-On 2026-11-29 I reran everything from commit `18d3288` on `main`, starting from
+On 2026-11-29 I reran everything from commit `52d1982` on `main`, starting from
 the raw course extract with an empty `processed/` directory:
 
 1. `python -m pipeline run --profile full`: cohort, features, events, split
