@@ -249,6 +249,15 @@ The next steps are to score the saved models on a new MIMIC-IV extract or on
 eICU, to check whether the subgroup gaps in sensitivity persist there, and to
 test admission reason once a source with reliable timestamps is available.
 
+Since this report was written, the eICU route has moved forward. Many of the
+bedside inputs above cannot be rebuilt faithfully in eICU. A
+[shared-input benchmark](../docs/mimic_benchmark_v2.md) therefore compared
+logistic regression, XGBoost and MAFNet on inputs available in both databases
+and carried XGBoost forward. Both frozen XGBoost bundles completed an
+outcome-free inference rehearsal on the eICU demo, but external performance
+remains unmeasured pending credentialed eICU-CRD v2.0 access and verified
+exclusion of demo patients ([eICU handoff](../docs/eicu_external_v2.md)).
+
 ## 8. Reproducibility
 
 The whole pipeline runs from one command, and a synthetic demo runs it on a CPU in

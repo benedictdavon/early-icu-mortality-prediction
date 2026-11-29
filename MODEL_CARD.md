@@ -25,6 +25,23 @@ eligible patients, 3,027 died in hospital (18.18%).
 
 ## Models
 
+Two families of models are described here. They use different inputs and were
+evaluated on different patients, so their numbers are not comparable.
+
+**Selected for external testing: shared-input XGBoost.** Three-seed XGBoost
+ensembles with Platt calibration, built only from inputs that can be
+reconstructed in both MIMIC-IV and eICU
+([spec v2](configs/external/eicu_shared_inputs_v2.yaml)):
+
+- `xgboost_primary`: 3 static values, 20 bedside channels and 23 labs (264 columns);
+- `xgboost_tier1_sensitivity`: the same without the labs (126 columns).
+
+XGBoost was chosen over logistic regression and MAFNet-T+S under a decision rule
+fixed before fitting ([report](docs/mimic_benchmark_v2.md)). The fitted bundles
+contain MIMIC patient lists and are not published.
+
+**Historical MIMIC-only models.**
+
 - Bedside ensemble: a weighted average of LightGBM (25%), XGBoost (25%), a
   residual MLP (35%) and MAFNet-T+S (15%). The tabular models use physiology,
   admission context, structured bedside assessments (GCS, RASS, exam findings,
@@ -50,10 +67,39 @@ set, and each model is fixed before the test set is scored. Confidence intervals
 come from 1,000 paired bootstrap resamples of patients. See the
 [evaluation protocol](docs/evaluation_protocol.md).
 
+The shared-input benchmark compared its three model families out-of-fold on the
+same three patient-grouped folds of the 9,990 training patients, all reading one
+table of eligible observations. It never loaded the test split. The selected
+recipe was then refit on the training patients and scored once on the 3,330
+validation patients ([protocol](docs/mimic_benchmark_v2_protocol.md)).
+
 Metrics: average precision (AP, the main metric), AUROC, Brier score,
 calibration, and precision, recall, F1, specificity and NPV at chosen thresholds.
 
 ## Performance
+
+### Shared-input XGBoost (MIMIC-IV only)
+
+| Profile | Out-of-fold AP, 9,990 training patients | Validation AP, 3,330 patients (scored once) | Validation calibration slope |
+|---|---:|---:|---:|
+| `xgboost_primary` | 0.560 [0.536, 0.584] | 0.572 | 1.065 |
+| `xgboost_tier1_sensitivity` | 0.540 [0.516, 0.564] | 0.545 | 1.107 |
+
+- **Against MAFNet.** MAFNet-T+S minus XGBoost on the primary profile was
+  −0.0004 AP (paired 95% interval −0.014 to 0.014). That missed the
+  prespecified +0.01 bar for choosing MAFNet. The interval is too wide to show
+  that the two models are equivalent.
+- **Latency.** Median single-thread CPU latency per patient, end to end, was
+  33 ms for XGBoost and 55 ms for MAFNet.
+- **Calibration.** On validation, the refit under-predicts slightly: 17.0% mean
+  predicted risk against 18.2% observed.
+
+**External performance: not measured.** Both frozen XGBoost bundles completed
+an outcome-free inference rehearsal on the eICU demo, but external performance
+remains unmeasured pending credentialed eICU-CRD v2.0 access and verified
+exclusion of demo patients. See the [eICU handoff](docs/eicu_external_v2.md).
+
+### Historical MIMIC-only models (exploratory test split)
 
 Test set, 3,331 patients, 606 deaths:
 
@@ -86,7 +132,10 @@ The corrected MAFNet benchmark, averaged over three seeds, is in
 - There is no independent holdout. Every patient in this extract was already in a
   test split during earlier development, so all results are exploratory.
 - The data come from a single source. Ordering, charting and mortality rates
-  differ between hospitals.
+  differ between hospitals. No model has an external performance estimate yet.
+  On the eICU demo, GCS and RASS were charted far less often than in MIMIC
+  (GCS in about 40% of stays against 88–89%), so external inputs will be
+  sparser.
 - Calibration was only measured on this cohort's test set. Predicted risks will
   drift in a new population, and no clinical decision threshold has been set.
 - Subgroup results ([subgroup analysis](docs/subgroup_analysis.md)): AUROC is
