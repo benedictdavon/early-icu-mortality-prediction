@@ -24,8 +24,8 @@ built for that assignment. After the course, I did the follow-up work:
 
 | Runnable evidence | |
 |---|---|
-| Passing CI run | [Run 46237580683](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/runs/46237580683), job `test-and-demo`, on commit `fe260b5`. That commit predates the shared-input benchmark and eICU runner added after it. The badge above shows the latest run on `main`. |
-| Sample output | [Synthetic CPU demo report](docs/sample_demo_report.md), the unedited benchmark report from that run. It uses generated data, so its scores are not clinical results. |
+| Passing CI run | [Run 46339034229](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/runs/46339034229), job `test-and-demo`, on commit `b7aa8ca`. That commit includes the shared-input benchmark and eICU runner. On Linux, 512 tests passed and 1 Windows-only PowerShell test was skipped, then the synthetic demo completed. The badge above shows the latest run on `main`. |
+| Sample output | [Synthetic CPU demo report](docs/sample_demo_report.md), the unedited benchmark report from an earlier passing run ([46237580683](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/runs/46237580683), on `fe260b5`). Run 46339034229 produced an identical report. It uses generated data, so its scores are not clinical results. |
 | Run it yourself | `python tools/make_synthetic_mimic.py --out data/demo && python -m pipeline run --profile demo --run-dir results/demo_run`, after the [setup](#run-it) below. No clinical data needed. It takes about a minute on a laptop CPU. |
 
 ## 1. What was wrong
