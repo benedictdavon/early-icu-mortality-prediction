@@ -74,7 +74,8 @@ All paths are under the run directory, `results/demo_run` by default.
 | Input validation and split | `corrected_input_validation.json`, `split_manifest_record.json` |
 | Stage records and logs | `stage_records/<stage>.json`, `logs/<command>.log` |
 
-The main output is the corrected benchmark report. It lists average precision, AUROC,
+The main output is the corrected benchmark report. A copy produced by CI is
+published as the [sample demo report](sample_demo_report.md). It lists average precision, AUROC,
 Brier score and prevalence for each model, then the paired bootstrap differences between models with
 the seed-to-seed range. Each difference is flagged "within seed variance" when it is smaller than
 that range.

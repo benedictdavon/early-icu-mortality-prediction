@@ -1,74 +1,213 @@
-# ICU Mortality Prediction
+# Early ICU mortality prediction: audit, rebuild and model selection
 
-Predicting in-hospital death from the first six hours of an ICU stay, using
-MIMIC-IV.
+[![ci](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/workflows/ci.yml)
 
-This started as a group assignment for the NYCU Artificial Intelligence Capstone
-2025, which provided the research question and a MIMIC-IV extract. The code and
-analysis here are my own. After the course I audited the original pipeline for
-leakage, rebuilt the cohort and kept working on the models.
+**The task.** Six hours after a patient is admitted to an intensive care unit
+(ICU), predict whether they will die before leaving the hospital, using only
+records available by that hour. Data: MIMIC-IV, first ICU stay per patient,
+restricted to patients still alive and in the ICU at hour six.
 
-> Research use only. The models have not been validated for triage, treatment or
-> alarms. MIMIC-IV requires credentialed access, and this repository contains no
-> patient-level data. See the [model card](MODEL_CARD.md) for intended use and
-> limitations.
+**Who did what.** This began as a group assignment for the NYCU Artificial
+Intelligence Capstone 2025, which supplied the research question and the
+MIMIC-IV extract (credits [below](#acknowledgments)). The original pipeline was
+built for that assignment. After the course, I did the follow-up work:
+- the leakage audit and the fixes, each with a regression test;
+- the corrected cohort and benchmark;
+- the bedside-input experiments;
+- the shared-input benchmark that chose a model for external testing;
+- the eICU evaluation runner;
+- the CI-tested synthetic demo.
 
-## Summary
+> Research use only. These models are not a clinical tool and have not been
+> validated for triage, treatment or alarms. This repository contains no
+> patient-level data. See the [model card](MODEL_CARD.md).
 
-- An audit of the original pipeline found eight defects, including deaths before
-  hour six left in the cohort and test labels seen during feature selection.
-  Fixing them dropped test average precision (AP) from 0.63 to 0.48. All later
-  results use the corrected cohort ([audit](docs/leakage_audit.md)).
-- The corrected cohort has 16,651 first ICU stays and 3,027 in-hospital deaths,
-  with one patient-grouped split shared by every model. Features only use records
-  available by hour six, preprocessing is fit on training data, and models are
-  selected on validation data before the test set is scored.
-- Adding structured bedside assessments (neurologic exams, sedation score,
-  respiratory support, extra labs) raised test AP from 0.50 to 0.64. The 95%
-  confidence interval for the gain is 0.12 to 0.17.
-- MAFNet, a custom temporal network for sparse, irregular ICU data, matches
-  LightGBM on the same inputs and contributes to the final ensemble.
-- Models that depend on a random seed are trained with three seeds, and
-  comparisons between models use paired bootstrap intervals on the same patients.
-- I reran the whole study from the published code, starting from the raw data,
-  and every reported number matched ([record](docs/reproducibility.md)). A synthetic demo runs the same pipeline on
-  a CPU in Docker and in CI.
+| Runnable evidence | |
+|---|---|
+| Passing CI run | [Run 46339034229](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/runs/46339034229), job `test-and-demo`, on commit `b7aa8ca`. That commit includes the shared-input benchmark and eICU runner. On Linux, 512 tests passed and 1 Windows-only PowerShell test was skipped, then the synthetic demo completed. The badge above shows the latest run on `main`. |
+| Sample output | [Synthetic CPU demo report](docs/sample_demo_report.md), the unedited benchmark report from an earlier passing run ([46237580683](https://github.com/benedictdavon/early-icu-mortality-prediction/actions/runs/46237580683), on `fe260b5`). Run 46339034229 produced an identical report. It uses generated data, so its scores are not clinical results. |
+| Run it yourself | `python tools/make_synthetic_mimic.py --out data/demo && python -m pipeline run --profile demo --run-dir results/demo_run`, after the [setup](#run-it) below. No clinical data needed. It takes about a minute on a laptop CPU. |
 
-## Results
+## 1. What was wrong
 
-Test set of the corrected cohort: 3,331 patients, 606 deaths.
+The course pipeline reported a LightGBM test average precision (AP) of 0.6289,
+which looked plausible. Before building on it, I audited it and found
+[eight defects](docs/leakage_audit.md). None raised an error. Here are two of
+them:
+
+| Defect | Why it matters | Fix | Regression test |
+|---|---|---|---|
+| **The feature selector saw test labels.** The XGBoost-based selector was fit on all 16,922 rows before the split, test patients' outcomes included. | The features were partly chosen by the answers the test set was meant to check. | Selection, imputation, scaling and clipping are fit on training rows only ([`src/preprocessing/train_only.py`](src/preprocessing/train_only.py)). | [`test_label_changes_outside_training_leave_selection_and_statistics_identical`](tests/test_train_only_preprocessing.py#L88): flipping every validation and test label must leave the selected features and fitted statistics unchanged, while an all-rows fit visibly changes. |
+| **The cohort kept patients who had already died.** Eligibility was based on the first charted record, not on ICU admission. 192 stays with death before hour six (about 6% of deaths) stayed in, plus 123 that had already left the ICU. | A model run at hour six could never score these patients, and their outcome was effectively visible in the observation window. | A stay is eligible only if the patient is alive and still in the ICU at `intime + 6h`, one helper shared by every stage ([`filter_eligible_stays`](src/cohort_selection.py#L109)). | [`test_death_at_hour_4_is_excluded_even_with_later_outtime`](tests/test_cohort_eligibility.py#L64) and the boundary cases around it ([test file](tests/test_cohort_eligibility.py)). |
+
+The other six included mortality labels matched by patient instead of admission,
+"prior" diagnoses taken from the current admission, labs counted before they
+were released, mixed Fahrenheit and Celsius, timestamp one-hot features and
+three MAFNet training bugs. Each has a synthetic regression test (the
+[audit's test table](docs/leakage_audit.md#safeguards-in-place-now) lists them).
+
+**Why I published the drop.** After all eight fixes, LightGBM's test AP was
+**0.4829**, down from **0.6289**. The two numbers describe different setups:
+
+| | Course pipeline | Corrected benchmark |
+|---|---|---|
+| Cohort | 16,922 stays, 20.87% died | 16,651 stays, 18.18% died |
+| Runs | one | mean of seeds 1–3 |
+| Test AP | 0.6289 | 0.4829 |
+
+Labels, cohort and features all changed, and AP falls with prevalence. The drop
+therefore cannot be attributed to any one defect, and I did not measure them
+separately. I published it anyway, for two reasons:
+- The corrected number is the honest baseline. Every later gain is measured
+  against it.
+- Reporting 0.63 would have meant claiming a score that a model running at hour
+  six could not achieve.
+
+## 2. What improved the corrected benchmark
+
+**Input ablation (validation).** LightGBM with fixed hyperparameters, mean of
+seeds 1–3, scored on the 3,330 validation patients:
+
+| Inputs | Validation AP | Validation AUROC |
+|---|---:|---:|
+| Original six-hour channels plus four static features | 0.5265 | 0.8091 |
+| + admission context (first ICU unit, admission type and source, hours before ICU) | 0.5477 | 0.8234 |
+| + bedside measurements (GCS, RASS, respiratory support), labs and infusions | 0.6137 | 0.8455 |
+| + both | 0.6259 | 0.8525 |
+| + both and structured exams (pupils, reflexes, command following) | **0.6433** | **0.8545** |
+
+Structured bedside observations, neurologic ones most of all, account for most
+of the gain. Shuffling the neurologic group alone cost 0.249 validation AP
+([details](docs/bedside_benchmark.md#which-inputs-helped-validation)).
+
+**Complete systems (exploratory MIMIC test split, 3,331 patients, 606 deaths).**
 
 | Model | Test AP | Test AUROC |
 |---|---:|---:|
-| Trajectory hybrid (bedside ensemble + assessment-summary models) | **0.6501** | **0.8631** |
-| Bedside ensemble (LightGBM, XGBoost, residual MLP, MAFNet) | 0.6444 | 0.8615 |
-| LightGBM on the original measurement channels | 0.4981 | 0.8021 |
-| MAFNet-T+S, mean of seeds 1–3 | 0.4857 | 0.7852 |
-| LightGBM, corrected benchmark, mean of seeds 1–3 | 0.4829 | 0.7875 |
-| *Original course run, LightGBM (16,922-stay cohort before the fixes)* | *0.6289* | *0.8475* |
+| Trajectory hybrid: bedside ensemble + assessment-summary models | 0.6501 | 0.8631 |
+| Bedside ensemble: LightGBM, XGBoost, residual MLP, MAFNet | 0.6444 | 0.8615 |
+| LightGBM on the original six-hour channels | 0.4981 | 0.8021 |
 
-- The bedside ensemble improves on the LightGBM baseline by 0.146 AP (95% CI
-  0.120 to 0.175) and 0.059 AUROC (0.048 to 0.072).
-- The trajectory hybrid's gain over the bedside ensemble, 0.0057 AP (−0.0031 to
-  0.0154), is not significant.
-- Both ensembles are well calibrated. Their Brier scores are 0.0995 and 0.1007,
-  against 0.149 for predicting the base rate, with calibration slopes of 1.03 and
-  1.10. They slightly under-predict overall: 16.8% mean predicted risk against
-  18.2% observed for the hybrid.
-- Discrimination holds across age groups, sexes and first ICU units (test AUROC
-  0.81 to 0.89). A single alert threshold catches 90% of deaths in patients 80
-  and over but 67% under 50 and 46% in the CVICU, because baseline risk differs
-  between groups ([subgroup analysis](docs/subgroup_analysis.md)).
-- On the original six-hour features, MAFNet-T+S and LightGBM perform about the
-  same. The time series adds 0.22 AP over static features alone (0.18 to 0.26).
-- Verified medication orders raised validation AP from 0.6572 to 0.6640 (95% CI
-  for the gain 0.0020 to 0.0118). This model has not been scored on the test set.
+- The bedside ensemble beats the original-channel LightGBM by **+0.146 AP**
+  (paired bootstrap 95% CI 0.120 to 0.175).
+- The trajectory hybrid's further +0.0057 AP (−0.0031 to 0.0154) is within
+  noise.
+- Both ensembles are reasonably calibrated: Brier 0.0995 and 0.1007, against
+  0.149 for predicting the base rate.
 
-These results are exploratory. Every patient in this extract appeared in a test
-split during earlier development, so there is no fully independent holdout. New
-patients are needed to confirm the numbers.
+**Why these test numbers are exploratory.** Every patient in this extract,
+including these 3,331, sat in a test split whose scores were inspected during
+the course work and earlier development. Each corrected model was frozen on
+validation data before the test split was scored, but the patients were not new.
+The 0.6501 is an
+exploratory MIMIC test result, not a confirmed estimate. Confirming it needs
+patients never seen before.
 
-### Figures
+## 3. Choosing a model for external testing
+
+**Why a second benchmark.** The next step was an external test on eICU, a
+multicenter ICU database. Mapping the hybrid's inputs onto the open eICU demo
+excluded 47 MIMIC inputs that could not be rebuilt faithfully, including several
+the hybrid relied on ([spec v1](docs/eicu_shared_inputs_v1.md)). Examples:
+- command following has no eICU item;
+- pupil response is charted at about 12 of 186 hospitals;
+- infusion starts have only one time offset;
+- no eICU unit type matches MIMIC's first-ICU-unit levels;
+- blood gases differ in specimen type.
+
+Lactate was later dropped too, because its eICU availability time could not be
+verified. A shared-input spec with 3 static values, 20 bedside channels and 23
+labs was frozen. The comparison protocol, including the decision rule, was
+hashed before any model was fitted
+([protocol](docs/mimic_benchmark_v2_protocol.md)).
+
+**Same observations, same patients.** Logistic regression, XGBoost and MAFNet,
+the custom temporal network, all read one table of eligible events:
+- MAFNet as a 15-minute grid with a mask;
+- the tabular models as summaries of the same rows.
+
+Each model was scored out-of-fold on the same three patient-grouped folds of the
+9,990 training patients. The historical test split was never loaded.
+
+| Shared-input benchmark, primary profile | Value |
+|---|---|
+| XGBoost out-of-fold AP (n = 9,990, 18.18% died) | **0.560** [0.536, 0.584] |
+| MAFNet-T+S out-of-fold AP | 0.560 [0.534, 0.584] |
+| Logistic regression out-of-fold AP | 0.519 [0.494, 0.545] |
+| MAFNet − XGBoost, paired 95% interval | −0.0004 [−0.014, 0.014] |
+| Prespecified bar for choosing MAFNet | ≥ +0.01 AP, with the interval above zero |
+| Median latency per patient, end to end, one CPU thread | XGBoost 33 ms, MAFNet 55 ms |
+| AP added to XGBoost by the 23 labs | +0.020 [0.011, 0.029] |
+
+**Decision: XGBoost.** MAFNet missed the prespecified bar: its point difference
+was −0.0004, far short of +0.01. It also costs more to run, and its recorded
+runs trained on a GPU, while each XGBoost fit took seconds on a CPU. This is not a claim that the two are equivalent.
+The interval runs from −0.014 to +0.014, so a difference of 0.01 in either
+direction is not ruled out. The rule asked whether MAFNet had earned its
+complexity, and on this evidence it had not.
+
+The selected recipe was then refit on all 9,990 training patients and scored
+once on the 3,330 MIMIC validation patients: **0.572 AP**, consistent with the
+0.560 out-of-fold estimate. That refit slightly under-predicts: 17.0% mean
+predicted risk against 18.2% observed. Two frozen XGBoost bundles came out of
+this: the primary profile and a 20-channel sensitivity profile without the labs
+([full report](docs/mimic_benchmark_v2.md)).
+
+These figures are not comparable with section 2. They use fewer inputs and
+different patients (training folds and the validation split, not the test
+split).
+
+## 4. External validation status
+
+Both frozen XGBoost bundles completed an outcome-free inference rehearsal on the
+eICU demo, but external performance remains unmeasured pending credentialed
+eICU-CRD v2.0 access and verified exclusion of demo patients. The runner, its
+fail-closed gates and the one command still to run are in the
+[eICU handoff](docs/eicu_external_v2.md).
+
+## Run it
+
+Python 3.11 or newer. From the repository root:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+# CPU build of torch first, so pip does not pull CUDA wheels
+python -m pip install --index-url https://download.pytorch.org/whl/cpu \
+  --extra-index-url https://pypi.org/simple torch==2.15.0+cpu
+python -m pip install -r requirements-demo.txt
+
+python -m pytest -q                                    # synthetic data only
+python tools/make_synthetic_mimic.py --out data/demo   # generated MIMIC-shaped tree, seed 42
+python -m pipeline run --profile demo --run-dir results/demo_run
+```
+
+The demo writes `results/demo_run/corrected_benchmark/benchmark_report.md`, the
+same file as the [sample](docs/sample_demo_report.md). With Docker:
+`docker build -t icu-demo . && docker run --rm -v "$PWD/results:/app/results" icu-demo`.
+The [demo guide](docs/demo.md) lists every output.
+
+### With credentialed data
+
+These steps need an authorized MIMIC-IV extract in the layout of the
+[data contract](docs/data_contract.md). Raw tables, features, split files,
+predictions and fitted models stay on the local machine.
+
+| Experiment | Command or guide |
+|---|---|
+| Corrected benchmark: cohort, features, split, model suite, MAFNet and LightGBM over three seeds | `python -m pipeline run --profile full --run-dir results/<run> --set data_dir=/path/to/icu-data` |
+| Bedside ensemble and trajectory hybrid | [bedside_benchmark.md](docs/bedside_benchmark.md#reproduce) |
+| Medication experiment and scoring a frozen model on new patients | [medication_experiment.md](docs/medication_experiment.md#reproduce) |
+| Shared-input benchmark and XGBoost bundles | [mimic_benchmark_v2.md](docs/mimic_benchmark_v2.md#reproduce) |
+| eICU external evaluation (needs eICU-CRD v2.0) | [eicu_external_v2.md](docs/eicu_external_v2.md) |
+| README figures from aggregate outputs | `python tools/make_figures.py --bedside-metrics results/bedside/test_metrics.json --trajectory-metrics results/trajectory/test_metrics.json --cohort-flow $ICU_DATA_DIR/processed/cohort_flow.json --split-manifest-meta $ICU_DATA_DIR/processed/split_manifest.json --output-dir figures` |
+
+Pipeline stages record hashes of their inputs and outputs, so a rerun skips
+finished stages. `--dry-run`, `--from-stage` and `--only` control partial runs
+([`pipeline/stages.py`](pipeline/stages.py)).
+
+## More results
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/roc_pr_dark.png">
@@ -80,129 +219,42 @@ patients are needed to confirm the numbers.
   <img alt="Calibration curves on the test set: observed mortality against mean predicted risk in ten equal-count bins of 333 patients" src="figures/calibration_light.png">
 </picture>
 
-`tools/make_figures.py` draws these from aggregate outputs only: curves sampled on
-a fixed grid and calibration bins of 333 patients each. The plotted numbers are
-in [`figures/figure_data.json`](figures/figure_data.json).
+These figures are from the exploratory MIMIC test split in section 2. They are
+drawn from aggregate outputs only ([`figures/figure_data.json`](figures/figure_data.json)).
 
-## Approach
+- **Subgroups.** Test AUROC is 0.81 to 0.89 across age groups, sexes and first
+  ICU units. A single alert threshold catches 90% of deaths at age 80 and over,
+  but 67% under 50 and 46% in the CVICU
+  ([subgroup analysis](docs/subgroup_analysis.md)).
+- **MAFNet on the original channels.** It reached 0.4857 test AP, against 0.4829
+  for LightGBM (both means of three seeds). The time series adds 0.22 AP over
+  static inputs alone ([corrected benchmark](docs/results_summary.md)).
+- **Medication orders.** Verified orders raised validation AP from 0.6572 to
+  0.6640 (gain 95% CI 0.0020 to 0.0118). This model was not scored on the test
+  split ([medication experiment](docs/medication_experiment.md)).
+- **Reproducibility.** A full rerun from raw data at commit `52d1982` matched
+  every reported number of the corrected, bedside, trajectory and medication
+  work ([record](docs/reproducibility.md)). The shared-input benchmark of
+  section 3 was run once; its bundles reload to identical probabilities.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/cohort_flow_dark.png">
   <img alt="Cohort selection: 21,347 ICU stays, 17,316 first stays, 16,651 eligible at hour six, split 9,990 / 3,330 / 3,331" src="figures/cohort_flow_light.png">
 </picture>
 
-1. Cohort: the first ICU stay of each patient, if the patient is alive and
-   still in the ICU at hour six. The label is death during the same hospital
-   admission.
-2. Features: vital-sign and lab summaries, hourly trajectories, measurement
-   counts and timing, missingness indicators, GCS and RASS, structured exam
-   findings, admission context and medication orders. A lab result counts only
-   after it was stored, and temperatures are converted to Celsius.
-3. Models: LightGBM, XGBoost, a residual MLP and MAFNet, combined with fixed
-   weights chosen on validation data.
-4. Evaluation: average precision as the main metric, plus AUROC and
-   calibration, with paired bootstrap intervals on the same patients.
-
 ## Documentation
+
+The [documentation index](docs/README.md) lists every report. Start with:
 
 | Document | Contents |
 |---|---|
-| [Leakage audit](docs/leakage_audit.md) | The eight defects in the original pipeline and what fixing them changed |
-| [Corrected benchmark](docs/results_summary.md) | MAFNet, LightGBM and the tabular model suite on the corrected cohort |
-| [Bedside and trajectory models](docs/bedside_benchmark.md) | The inputs behind the jump to AP 0.64, test results and calibration |
-| [Subgroup analysis](docs/subgroup_analysis.md) | Performance and calibration by age group, sex and first ICU unit |
-| [Medication experiment](docs/medication_experiment.md) | Medication orders, the admission-reason check and cohort size |
-| [MAFNet](docs/mafnet.md) | Design of the custom temporal model, bugs fixed and results |
-| [Reproducibility record](docs/reproducibility.md) | The full rerun and what was compared |
-| [Evaluation protocol](docs/evaluation_protocol.md) | Splits, model selection, metrics and uncertainty |
-| [Full report](report/REPORT.md) | Methods and results in one document |
-
-Reference: [data contract](docs/data_contract.md), [leakage checklist](docs/leakage_checklist.md),
-[MAFNet branch features](docs/mafnet_branch_features.md), [synthetic demo](docs/demo.md),
-[original course pipeline](docs/course_pipeline.md), [references](docs/references.md).
-
-## Setup
-
-Python 3.11 or newer.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-
-# CPU only: install the CPU build of torch first so pip does not pull CUDA wheels.
-python -m pip install --index-url https://download.pytorch.org/whl/cpu \
-  --extra-index-url https://pypi.org/simple torch==2.15.0+cpu
-python -m pip install -r requirements-demo.txt
-python -m pytest -q
-```
-
-- `requirements-demo.txt` pins the versions used by the tests, the demo and CI.
-- For a GPU run, install a CUDA build of torch and then `requirements.txt`.
-- CatBoost and EBM are optional (`pip install -r requirements-optional.txt`). The
-  model suite skips them when they are not installed.
-
-The tests only use synthetic data.
-
-## Synthetic demo
-
-The demo generates a small synthetic dataset in the MIMIC-IV layout and runs the
-whole pipeline on a CPU. Its scores are meaningless; it only shows that the
-pipeline runs end to end.
-
-```bash
-python tools/make_synthetic_mimic.py --out data/demo
-python -m pipeline run --profile demo --run-dir results/demo_run
-```
-
-With Docker: `docker build -t icu-demo . && docker run --rm -v "$PWD/results:/app/results" icu-demo`.
-GitHub Actions runs the tests and this demo on every push. See
-[docs/demo.md](docs/demo.md).
-
-## Reproducing the results
-
-The real runs need an authorized MIMIC-IV extract in the layout described in the
-[data contract](docs/data_contract.md).
-
-**Corrected benchmark.** One command runs cohort selection, feature extraction,
-the split, input validation, the tabular model suite, the XGBoost feature
-comparison, and MAFNet and LightGBM over three seeds:
-
-```bash
-python -m pipeline run --profile full --run-dir results/<run> --set data_dir=/path/to/icu-data
-```
-
-Each stage records hashes of its inputs and outputs, so rerunning skips stages
-that are already done. `--dry-run` shows what would run, and `--from-stage` or
-`--only` rerun part of the pipeline. The stages are listed at the top of
-[`pipeline/stages.py`](pipeline/stages.py).
-
-**Bedside, trajectory and medication experiments.** These read the corrected
-benchmark's outputs. Set the data directory and point both code roots at this
-checkout:
-
-```powershell
-$env:ICU_DATA_DIR = "C:/path/to/course-extract"
-$env:ICU_CORRECTED_ROOT = (Get-Location).Path
-$env:ICU_TRAJECTORY_ROOT = (Get-Location).Path
-```
-
-1. Run the [bedside and trajectory benchmarks](docs/bedside_benchmark.md#reproduce).
-2. Run the [medication experiment](docs/medication_experiment.md#reproduce).
-3. To score a frozen model on new patients, see
-   [evaluating on new patients](docs/medication_experiment.md#evaluating-on-new-patients).
-
-**Figures.** After the bedside and trajectory `evaluate` steps:
-
-```bash
-python tools/make_figures.py --bedside-metrics results/bedside/test_metrics.json \
-  --trajectory-metrics results/trajectory/test_metrics.json \
-  --cohort-flow $ICU_DATA_DIR/processed/cohort_flow.json \
-  --split-manifest-meta $ICU_DATA_DIR/processed/split_manifest.json --output-dir figures
-```
-
-Raw tables, patient-level features, split files, predictions and fitted models
-stay on the local machine. This repository only holds code, synthetic test data
-and aggregate results.
+| [Leakage audit](docs/leakage_audit.md) | The eight defects, how each was found, and its regression tests |
+| [Bedside and trajectory models](docs/bedside_benchmark.md) | Input ablation, ensembles, test results and calibration |
+| [Shared-input benchmark](docs/mimic_benchmark_v2.md) | Logistic regression, XGBoost and MAFNet on the same inputs and folds; the selection decision |
+| [eICU handoff](docs/eicu_external_v2.md) | External-evaluation status, gates and the command still to run |
+| [Evaluation protocol](docs/evaluation_protocol.md) | Splits, selection, metrics and uncertainty |
+| [Model card](MODEL_CARD.md) | Intended use, models, performance and limitations |
+| [Full report](report/REPORT.md) | Methods and results of the MIMIC work in one document |
 
 ## Repository layout
 
@@ -210,24 +262,20 @@ and aggregate results.
 pipeline/          one-command orchestrator: python -m pipeline run --profile {demo,full}
 src/
   cohort_selection.py   cohort at the six-hour prediction time
-  extract_features.py   baseline and expanded feature extraction
-  data/            split manifest, schemas, temporal dataset, branch features
-  evaluation/      metrics, bootstrap, selection, calibration, curves
-  experiments/     model suite, corrected benchmark, bedside, trajectory and medication runners
+  external/        shared-input spec builders, benchmark v2, eICU adapter and external runner
   feature_extraction/, features/   feature builders and six-hour event windows
+  preprocessing/   preprocessing fit on training rows only
+  evaluation/      metrics, bootstrap, selection, calibration, curves
+  experiments/     corrected benchmark, bedside, trajectory and medication runners
   models/          MAFNet, tabular models, residual MLP, XGBoost
-  preprocessing/   preprocessing fit on training data
-  training/        MAFNet training
-configs/           pipeline profiles, feature and model configs
-tools/             split manifest, input validation, events, synthetic data, figures, git hooks
-docs/              experiment reports and protocols
-report/            full report
+configs/           pipeline profiles, model configs; external/ holds the frozen shared-input specs
+tools/             synthetic data, split manifest, input validation, benchmark v2 and eICU CLIs, git hooks
 tests/             pytest suite on synthetic data
+docs/              reports and protocols
 ```
 
-The original course pipeline (`src/main.py` and `src/data_preprocessing.py`) is
-no longer on `main`. It is kept at the git tag `legacy-pipeline`; see
-[course_pipeline.md](docs/course_pipeline.md).
+The original course pipeline is preserved at the git tag `legacy-pipeline`
+([course_pipeline.md](docs/course_pipeline.md)).
 
 ## Acknowledgments
 
@@ -235,14 +283,8 @@ Artificial Intelligence Capstone (人工智慧總整與實作) 2025, National Ya
 Chiao Tung University. Instructor: 王才沛. The [report](report/REPORT.md#acknowledgments)
 credits my teammates on the original assignment.
 
-## References
-
-- MIMIC-IV: https://mimic.mit.edu/
-- PhysioNet credentialed health data license: https://physionet.org/
-- [Methods bibliography](docs/references.md)
-
 ## License
 
-The code is released under the [MIT License](LICENSE). MIMIC-IV data is not
-included, and its use is governed by the PhysioNet credentialed health data
+The code is released under the [MIT License](LICENSE). MIMIC-IV and eICU-CRD are
+not included. Their use is governed by the PhysioNet credentialed health data
 license.

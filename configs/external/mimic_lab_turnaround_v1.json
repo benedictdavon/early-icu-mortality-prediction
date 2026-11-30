@@ -1,0 +1,506 @@
+{
+  "estimator": "median of (storetime - charttime) minutes over valid training-patient pairs",
+  "labs": {
+    "albumin": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50862
+      ],
+      "median_if_restricted_to_available_by_cutoff": 71.0,
+      "median_minutes": 75.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 59.0,
+      "p75_minutes": 108.0,
+      "patients": 1380,
+      "pct_available_by_cutoff": 78.8,
+      "status": "resolved",
+      "valid_pairs": 1437
+    },
+    "alkaline_phosphatase": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50863
+      ],
+      "median_if_restricted_to_available_by_cutoff": 69.0,
+      "median_minutes": 72.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 58.0,
+      "p75_minutes": 97.0,
+      "patients": 2261,
+      "pct_available_by_cutoff": 81.4,
+      "status": "resolved",
+      "valid_pairs": 2386
+    },
+    "alt": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50861
+      ],
+      "median_if_restricted_to_available_by_cutoff": 70.0,
+      "median_minutes": 73.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 59.0,
+      "p75_minutes": 98.0,
+      "patients": 2278,
+      "pct_available_by_cutoff": 81.0,
+      "status": "resolved",
+      "valid_pairs": 2404
+    },
+    "anion_gap": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50868
+      ],
+      "median_if_restricted_to_available_by_cutoff": 64.0,
+      "median_minutes": 66.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 54.0,
+      "p75_minutes": 85.0,
+      "patients": 6336,
+      "pct_available_by_cutoff": 82.6,
+      "status": "resolved",
+      "valid_pairs": 6968
+    },
+    "ast": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50878
+      ],
+      "median_if_restricted_to_available_by_cutoff": 70.0,
+      "median_minutes": 73.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 59.0,
+      "p75_minutes": 98.0,
+      "patients": 2289,
+      "pct_available_by_cutoff": 81.1,
+      "status": "resolved",
+      "valid_pairs": 2417
+    },
+    "bicarbonate": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50882
+      ],
+      "median_if_restricted_to_available_by_cutoff": 64.0,
+      "median_minutes": 66.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 53.0,
+      "p75_minutes": 84.0,
+      "patients": 6475,
+      "pct_available_by_cutoff": 82.7,
+      "status": "resolved",
+      "valid_pairs": 7121
+    },
+    "bilirubin_total": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50885
+      ],
+      "median_if_restricted_to_available_by_cutoff": 69.0,
+      "median_minutes": 72.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 58.0,
+      "p75_minutes": 97.0,
+      "patients": 2242,
+      "pct_available_by_cutoff": 81.1,
+      "status": "resolved",
+      "valid_pairs": 2365
+    },
+    "bun": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51006
+      ],
+      "median_if_restricted_to_available_by_cutoff": 63.0,
+      "median_minutes": 65.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 53.0,
+      "p75_minutes": 82.0,
+      "patients": 6489,
+      "pct_available_by_cutoff": 83.0,
+      "status": "resolved",
+      "valid_pairs": 7137
+    },
+    "calcium_total": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50893
+      ],
+      "median_if_restricted_to_available_by_cutoff": 65.0,
+      "median_minutes": 67.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 55.0,
+      "p75_minutes": 85.0,
+      "patients": 5259,
+      "pct_available_by_cutoff": 83.4,
+      "status": "resolved",
+      "valid_pairs": 5800
+    },
+    "chloride": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50902
+      ],
+      "median_if_restricted_to_available_by_cutoff": 64.0,
+      "median_minutes": 65.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 53.0,
+      "p75_minutes": 83.0,
+      "patients": 6546,
+      "pct_available_by_cutoff": 82.5,
+      "status": "resolved",
+      "valid_pairs": 7255
+    },
+    "creatinine": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50912
+      ],
+      "median_if_restricted_to_available_by_cutoff": 63.0,
+      "median_minutes": 65.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 53.0,
+      "p75_minutes": 83.0,
+      "patients": 6505,
+      "pct_available_by_cutoff": 82.9,
+      "status": "resolved",
+      "valid_pairs": 7161
+    },
+    "glucose": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50931
+      ],
+      "median_if_restricted_to_available_by_cutoff": 65.0,
+      "median_minutes": 67.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 55.0,
+      "p75_minutes": 84.5,
+      "patients": 5483,
+      "pct_available_by_cutoff": 83.5,
+      "status": "resolved",
+      "valid_pairs": 6099
+    },
+    "hematocrit": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51221
+      ],
+      "median_if_restricted_to_available_by_cutoff": 30.0,
+      "median_minutes": 31.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 20.0,
+      "p75_minutes": 46.0,
+      "patients": 6612,
+      "pct_available_by_cutoff": 91.0,
+      "status": "resolved",
+      "valid_pairs": 8458
+    },
+    "hemoglobin": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51222
+      ],
+      "median_if_restricted_to_available_by_cutoff": 30.0,
+      "median_minutes": 31.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 20.0,
+      "p75_minutes": 46.0,
+      "patients": 6387,
+      "pct_available_by_cutoff": 91.4,
+      "status": "resolved",
+      "valid_pairs": 8003
+    },
+    "inr": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51237,
+        51675
+      ],
+      "median_if_restricted_to_available_by_cutoff": 47.0,
+      "median_minutes": 48.0,
+      "mimic_categories": [
+        "Chemistry",
+        "Hematology"
+      ],
+      "p25_minutes": 36.0,
+      "p75_minutes": 65.0,
+      "patients": 5485,
+      "pct_available_by_cutoff": 88.1,
+      "status": "resolved",
+      "valid_pairs": 6953
+    },
+    "lactate": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50813
+      ],
+      "median_if_restricted_to_available_by_cutoff": 3.0,
+      "mimic_categories": [
+        "Blood Gas"
+      ],
+      "observed_median_minutes_not_used": 3.0,
+      "p25_minutes": 2.0,
+      "p75_minutes": 5.0,
+      "patients": 4238,
+      "pct_available_by_cutoff": 99.1,
+      "status": "unresolved",
+      "unresolved_reason": "pathway rule: MIMIC item category ['Blood Gas'] is faster than the eICU lab-table source. The only MIMIC lactate item with training data is 50813 (Blood Gas category; median turnaround 3 min, analyzer pathway). Chemistry lactate 53154 and gas item 52442 have no training rows. The eICU lactate pathway is undocumented and its revised entry lags the draw by a median 26 min on the demo, so the MIMIC estimate is not a defensible floor for eICU results.",
+      "valid_pairs": 7052
+    },
+    "magnesium": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50960
+      ],
+      "median_if_restricted_to_available_by_cutoff": 65.0,
+      "median_minutes": 67.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 55.0,
+      "p75_minutes": 85.0,
+      "patients": 5370,
+      "pct_available_by_cutoff": 82.9,
+      "status": "resolved",
+      "valid_pairs": 5921
+    },
+    "phosphate": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50970
+      ],
+      "median_if_restricted_to_available_by_cutoff": 65.0,
+      "median_minutes": 67.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 55.0,
+      "p75_minutes": 85.0,
+      "patients": 5254,
+      "pct_available_by_cutoff": 83.4,
+      "status": "resolved",
+      "valid_pairs": 5794
+    },
+    "platelets": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51265
+      ],
+      "median_if_restricted_to_available_by_cutoff": 31.0,
+      "median_minutes": 32.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 20.0,
+      "p75_minutes": 48.0,
+      "patients": 6422,
+      "pct_available_by_cutoff": 91.0,
+      "status": "resolved",
+      "valid_pairs": 8098
+    },
+    "potassium": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50971
+      ],
+      "median_if_restricted_to_available_by_cutoff": 64.0,
+      "median_minutes": 66.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 54.0,
+      "p75_minutes": 84.0,
+      "patients": 6140,
+      "pct_available_by_cutoff": 82.3,
+      "status": "resolved",
+      "valid_pairs": 6859
+    },
+    "ptt": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51275
+      ],
+      "median_if_restricted_to_available_by_cutoff": 47.0,
+      "median_minutes": 48.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 36.0,
+      "p75_minutes": 66.0,
+      "patients": 5484,
+      "pct_available_by_cutoff": 87.9,
+      "status": "resolved",
+      "valid_pairs": 6944
+    },
+    "rdw": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51277
+      ],
+      "median_if_restricted_to_available_by_cutoff": 30.0,
+      "median_minutes": 31.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 20.0,
+      "p75_minutes": 46.0,
+      "patients": 6370,
+      "pct_available_by_cutoff": 91.5,
+      "status": "resolved",
+      "valid_pairs": 7959
+    },
+    "sodium": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        50983
+      ],
+      "median_if_restricted_to_available_by_cutoff": 64.0,
+      "median_minutes": 66.0,
+      "mimic_categories": [
+        "Chemistry"
+      ],
+      "p25_minutes": 54.0,
+      "p75_minutes": 84.0,
+      "patients": 6114,
+      "pct_available_by_cutoff": 82.4,
+      "status": "resolved",
+      "valid_pairs": 6835
+    },
+    "wbc": {
+      "excluded_duplicate_or_revision": 0,
+      "excluded_missing_storetime": 0,
+      "excluded_negative_lag": 0,
+      "excluded_other_admission": 0,
+      "itemids": [
+        51301
+      ],
+      "median_if_restricted_to_available_by_cutoff": 30.0,
+      "median_minutes": 31.0,
+      "mimic_categories": [
+        "Hematology"
+      ],
+      "p25_minutes": 20.0,
+      "p75_minutes": 47.0,
+      "patients": 6377,
+      "pct_available_by_cutoff": 91.4,
+      "status": "resolved",
+      "valid_pairs": 7969
+    }
+  },
+  "population": "training-split index stays; draws with intime <= charttime <= cutoff, index hadm_id or null; storetime not restricted to the cutoff",
+  "rules": {
+    "admission": "event hadm_id null or equal to the index hadm_id",
+    "draw_window": "intime <= charttime <= intime + 360 min (storetime not restricted)",
+    "duplicates": "exact duplicates dropped; several rows per (specimen_id, itemid) keep the earliest storetime",
+    "missing_storetime": "excluded and counted",
+    "negative_lag": "storetime < charttime excluded and counted",
+    "pathway_rule": "A MIMIC median is rejected (lab unresolved) when any of its MIMIC items belongs to a faster measurement pathway than the eICU source can be assumed to use. In v1 that is any item in the MIMIC d_labitems category 'Blood Gas' (analyzer results) mapped to the general eICU lab table.",
+    "resolved_when": "valid pairs >= 100 and patients >= 50 and no pathway objection",
+    "value": "valuenum present and inside the channel's valid range"
+  },
+  "source_files": [
+    "hosp/_labevents.csv",
+    "processed/final_cohort.csv",
+    "processed/split_manifest.csv"
+  ],
+  "split_manifest_sha256": "2c325b2d53fb301112b5a9a5ad2ddfe3b56bffded1b7bb5942e3b80085b41763",
+  "training_stays": 9990
+}
