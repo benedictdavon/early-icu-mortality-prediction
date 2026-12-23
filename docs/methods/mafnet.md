@@ -6,7 +6,7 @@ series, and it also uses the timing and frequency of each measurement as input.
 
 On the corrected cohort, the temporal branch adds 0.22 AP over static features
 alone. Overall, MAFNet performs about the same as a LightGBM model trained on
-engineered six-hour summaries, and it gets a 15% weight in the final ensemble.
+engineered six-hour summaries, and it gets a 15% weight in the bedside ensemble.
 
 ## Motivation
 
@@ -90,7 +90,7 @@ Paired bootstrap differences, 95% intervals:
   measurable gain.
 
 In the [bedside ensemble](../reports/bedside_benchmark.md), adding MAFNet-T+S to the boosted
-trees and the residual MLP raised validation AP from 0.6468 to 0.6479. The final
+trees and the residual MLP raised validation AP from 0.6468 to 0.6479. That
 ensemble gives it a 15% weight.
 
 ## Discussion
@@ -103,7 +103,7 @@ captured most of the information in the sequence.
 
 The largest improvement in the project came later, from adding new clinical
 inputs (neurologic exams, sedation scores, respiratory support) rather than from
-the model. Those inputs raised AP from 0.50 to 0.64 with boosted trees; see
+the model. Those inputs raised LightGBM's validation AP from 0.53 to 0.64; see
 the [bedside and trajectory report](../reports/bedside_benchmark.md).
 
 ## Code

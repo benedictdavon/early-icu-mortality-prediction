@@ -5,14 +5,13 @@ evaluate (test AUROC 0.81 to 0.89). Calibration is close in most groups, with
 the same mild under-prediction seen overall. The main gap shows up at a single
 screening threshold: because baseline risk differs so much between groups, one
 cut-off catches 90% of deaths in patients aged 80 and over but only 67% in
-patients under 50 and 46% in the CVICU. The trajectory hybrid's small gain over
-the bedside ensemble is spread evenly across groups. No group is reliably worse
-off with it.
+patients under 50 and 46% in the CVICU. The trajectory hybrid differs little from
+the bedside ensemble in any group, and no group is reliably worse off with it.
 
 ## Setup
 
 - Models: the frozen trajectory hybrid and bedside ensemble described in
-  [bedside and trajectory report](bedside_benchmark.md). Nothing was refitted. Replaying
+  the [bedside and trajectory report](bedside_benchmark.md). Nothing was refitted. Replaying
   the saved models on the test split reproduced the recorded overall AP and
   AUROC exactly before any subgroup was scored.
 - Patients: the 3,331 test patients (606 deaths).
@@ -86,7 +85,7 @@ alert would miss proportionally more deaths among younger and cardiac surgery
 patients. A deployment would need to decide whether that is acceptable or use
 group-aware thresholds, and either choice should be checked prospectively.
 
-**The trajectory hybrid's gain is uniform.** Its AP and AUROC differences from
+**The two models differ little within groups.** The trajectory hybrid's AP and AUROC differences from
 the bedside ensemble are small in every group. All but one interval include
 zero. The exception is AUROC in patients under 50 (+0.013, 0.000 to 0.029),
 whose lower bound only just clears zero. The CVICU leans the other way (AUROC

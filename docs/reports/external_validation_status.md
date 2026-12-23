@@ -28,12 +28,6 @@ The scored run needs two things:
 2. **A passing separation audit on that copy.** The audit runs automatically inside
    `score`. Until it passes, no full-release outcome is read.
 
-**Where I looked:**
-- `configs/paths.yaml` does not exist; only `paths.example.yaml`, with placeholders, does.
-- `data/` holds MIMIC-IV extracts and `eicu-crd-demo-2.0.1` only.
-- The project tree has no other eICU `patient` table and no eICU environment
-  variable. The search was limited to these documented locations.
-
 **Command to run once the release is in place:**
 
 ```bash

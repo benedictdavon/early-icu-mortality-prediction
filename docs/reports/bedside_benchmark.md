@@ -112,10 +112,14 @@ bootstrap resamples; each patient has one stay.
 | LightGBM on the original six-hour channels | 0.4981 | 0.8021 |
 | MAFNet-T+S checkpoint | 0.4738 | 0.7803 |
 
+This LightGBM baseline averages the predictions of three seeds on the six-hour
+channels plus four static features. It is a different setup from the LightGBM in the
+[corrected benchmark](corrected_benchmark.md), which scored 0.4829.
+
 | Comparison | AP difference (95% CI) | AUROC difference (95% CI) |
 |---|---|---|
-| Bedside ensemble − LightGBM baseline | +0.146 (0.120 to 0.175) | +0.059 (0.048 to 0.072) |
-| Bedside ensemble − MAFNet-T+S | +0.171 (0.139 to 0.204) | +0.081 (0.068 to 0.096) |
+| Bedside ensemble − LightGBM baseline | +0.146 (0.119 to 0.175) | +0.059 (0.048 to 0.072) |
+| Bedside ensemble − MAFNet-T+S | +0.171 (0.139 to 0.204) | +0.081 (0.067 to 0.095) |
 | Trajectory hybrid − bedside ensemble | +0.006 (−0.003 to 0.015) | +0.002 (−0.002 to 0.005) |
 
 The improvement from bedside inputs is large and its interval is well above

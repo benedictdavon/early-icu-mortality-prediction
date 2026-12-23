@@ -12,10 +12,10 @@ It began as a course project with a plausible score. I audited it, found eight
 silent defects, rebuilt the benchmark, and then used a rule fixed in advance to
 choose a model for external testing.
 
-- **Audit.** Fixing the eight defects lowered test average precision (AP) from
-  0.629 to 0.483. Each fix has a regression test.
+- **Audit.** Fixing the eight defects lowered LightGBM's test average precision (AP)
+  from 0.629 to 0.483. Each fix has a regression test.
 - **Improvement.** Adding structured bedside assessments raised test AP by 0.146
-  over a LightGBM baseline (95% CI 0.120 to 0.175).
+  over a LightGBM baseline (95% CI 0.119 to 0.175).
 - **Decision.** XGBoost was chosen over my custom neural network, which missed the
   bar I had set before fitting.
 - **Engineering.** One command runs the pipeline. CI runs the test suite and a full
@@ -46,7 +46,7 @@ examples:
 | LightGBM test AP | 0.6289 | 0.4829 (mean of 3 seeds) |
 
 The cohort, labels and features all changed, so the drop cannot be pinned on any
-one defect. The corrected number is the baseline for everything below.
+one defect.
 
 ## What improved the model
 
@@ -58,6 +58,9 @@ patients, 606 deaths:
 | Trajectory hybrid: bedside ensemble + models on finer assessments | **0.650** | **0.863** |
 | Bedside ensemble: LightGBM, XGBoost, residual MLP, MAFNet | 0.644 | 0.861 |
 | LightGBM on the original six-hour channels | 0.498 | 0.802 |
+
+This baseline is a three-seed ensemble on a different feature set, so its 0.498 differs
+from the 0.483 above.
 
 - Neurologic assessments mattered most. Shuffling them lowered validation AP by
   0.249 ([ablation](docs/reports/bedside_benchmark.md#which-inputs-helped-validation)).
@@ -146,7 +149,7 @@ report/      full written report and aggregate subgroup results
 | [Leakage audit](docs/reports/leakage_audit.md) | The eight defects and their tests |
 | [Evaluation protocol](docs/methods/evaluation_protocol.md) | Splits, selection, metrics and uncertainty |
 | [MAFNet](docs/methods/mafnet.md) | Architecture, training and results of the custom network |
-| [Reproducibility record](docs/reports/reproducibility.md) | A full rerun from raw data that matched the reported results |
+| [Reproducibility record](docs/reports/reproducibility.md) | A full rerun from raw data and which results it covers |
 | [All documentation](docs/README.md) | Everything else |
 
 ## Credits

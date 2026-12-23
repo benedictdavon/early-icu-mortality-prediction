@@ -78,9 +78,11 @@ equal.
 
 ## Expanded features
 
+XGBoost on each feature set, with 150 features selected on training rows:
+
 | Feature set | AUROC | AP | Brier | Precision | Recall | Specificity | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline (468 columns) | 0.7870 | 0.4673 | 0.1452 | 0.4018 | 0.5842 | 0.8066 | 0.4761 |
+| Baseline (468 columns) | 0.7870 | 0.4673 | 0.1451 | 0.4018 | 0.5842 | 0.8066 | 0.4761 |
 | Expanded (1,774 columns) | 0.7874 | 0.4590 | 0.1445 | 0.3880 | 0.6172 | 0.7835 | 0.4764 |
 
 The expanded set (hourly bins, trajectories, instability and

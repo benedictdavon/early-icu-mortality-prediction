@@ -2,8 +2,8 @@
 
 Before building on the course project, I audited the original pipeline. I found
 eight defects. Most of them let information from after the six-hour prediction
-time, or from the test patients, reach the models. After fixing them, the best
-test average precision (AP) fell from 0.63 to 0.48.
+time, or from the test patients, reach the models. After fixing them,
+LightGBM's test average precision (AP) fell from 0.63 to 0.48.
 
 ## Method
 
@@ -18,7 +18,7 @@ counts. Each fix then got a regression test built from the same synthetic case.
 
 | # | Defect | Effect | Measured on the original run |
 |---|---|---|---|
-| 1 | Cohort eligibility was based on the first charted record instead of ICU admission. | Patients who died or left the ICU before hour six stayed in the cohort, so their outcome was effectively visible during the observation window. | 192 stays with death before hour six (about 6% of deaths) and 123 that left the ICU before hour six. |
+| 1 | Cohort eligibility was based on the first charted record instead of ICU admission. | Patients who died or left the ICU before hour six stayed in the cohort, so their outcome was effectively visible during the observation window. | 192 stays with death before hour six (about 6% of deaths) and 123 that left the ICU before hour six. 44 met both conditions, so 271 stays were removed. |
 | 2 | Mortality labels were matched by patient instead of admission. | A death during a later admission was counted as a death in the index stay. | 302 survivors labelled as deaths; prevalence 20.87% instead of 19.08%. |
 | 3 | "Prior" diagnoses included the current and later admissions. | Discharge billing codes from the index admission, and metastatic cancer codes from later admissions, became features. | Reproduced on synthetic histories; both features were MAFNet inputs. |
 | 4 | Measurements from outside the six-hour window were used. | Hour-zero features accepted values from any time before admission, such as a lactate taken 72 hours earlier, and lab results counted from the time of collection even when they were released after the cutoff. | Reproduced on synthetic events. |
@@ -33,8 +33,8 @@ counts. Each fix then got a regression test built from the same synthetic case.
 |---|---:|---:|
 | Cohort | 16,922 stays | 16,651 stays |
 | In-hospital mortality | 20.87% | 18.18% |
-| Best tabular model, test AP | 0.6289 (LightGBM) | 0.4829 (LightGBM, mean of 3 seeds) |
-| Best tabular model, test AUROC | 0.8475 | 0.7875 |
+| LightGBM, test AP | 0.6289 | 0.4829 (mean of 3 seeds) |
+| LightGBM, test AUROC | 0.8475 | 0.7875 (mean of 3 seeds) |
 | MAFNet temporal + static, test AP | 0.5896 | 0.4857 (mean of 3 seeds) |
 
 The drop comes from all the fixes together; I did not measure each one

@@ -1,8 +1,6 @@
 # Shared-input specification (MIMIC-IV → eICU)
 
-This document describes spec v1.
-
-This step sits between the feasibility check and model training. It freezes the cohort, label,
+This is the record of spec v1. It sits between the feasibility check and model training. It freezes the cohort, label,
 input profiles and timing rules for a MAFNet / XGBoost / regularized logistic regression
 comparison. The models are trained on MIMIC only and tested later on eICU. No model was fitted
 and no eICU outcome was scored. Every number below is aggregate. Counts of 1–9 patients appear
@@ -132,9 +130,6 @@ eICU percentages below use the final labeled adult demo denominator.
 | 22 | plateau_pressure | respiratory | cmH2O | 224696 | respiratoryCharting: Plateau Pressure | 23.2 | 4.7 | 17.0 |
 | 23 | resp_rate_total | respiratory | breaths/min | 224690 | respiratoryCharting: Total RR | 31.4 | 9.5 | 17.5 |
 
-| Order | Lab | MIMIC item | Valid pairs | Patients | Median (IQR) min | Status | MIMIC train % | eICU revised-only % | eICU two-term % |
-|---:|---|---|---:|---:|---|---|---:|---:|---:|
-
 **MIMIC-side checks.**
 
 - Training coverage matches the feasibility figures: heart rate 96%, GCS 89%, RASS 68%,
@@ -184,6 +179,9 @@ holds the median of `storetime − charttime` minutes for training-split index s
   it differs from two-term coverage by fewer than 10 stays.
 - **eICU two-term %:** coverage under the frozen rule.
 
+| Order | Lab | MIMIC item | Valid pairs | Patients | Median (IQR) min | Status | MIMIC train % | eICU revised-only % | eICU two-term % |
+|---:|---|---|---:|---:|---|---|---:|---:|---:|
+| 24 | bun | 51006 | 7,137 | 6,489 | 65 (53–82) | resolved | 56.0 | 32.7 | 30.9 |
 | 25 | creatinine | 50912 | 7,161 | 6,505 | 65 (53–83) | resolved | 56.1 | 32.6 | 30.8 |
 | 26 | glucose | 50931 | 6,099 | 5,483 | 67 (55–84.5) | resolved | 47.8 | 33.3 | 31.5 |
 | 27 | sodium | 50983 | 6,835 | 6,114 | 66 (54–84) | resolved | 52.8 | 33.9 | 32.1 |
@@ -207,9 +205,6 @@ holds the median of `storetime − charttime` minutes for training-split index s
 | 45 | phosphate | 50970 | 5,794 | 5,254 | 67 (55–85) | resolved | 45.7 | — | 11.2 |
 | 46 | ptt | 51275 | 6,944 | 5,484 | 48 (36–66) | resolved | 49.9 | — | 9.7 |
 | 47 | rdw | 51277 | 7,959 | 6,370 | 31 (20–46) | resolved | 59.6 | — | 23.8 |
-
-max crosswalk diff 0.29999999999999893 two-term cost range 0.09999999999999964 2.1000000000000014
-{'rule': 'stay-level', 'stays_kept_in_S1': 700, 'pct_of_labeled_kept': 46.8, 'stays_dropped_vital_feed': 463, 'stays_dropped_arterial_feed': 145, 'stays_dropped_neuro_feed': 271, 'stays_dropped_respiratory_feed': 375, 'rejected_alternative_hospital_level_kept': 213}
 
 **Reconciliation with the earlier crosswalk.** On the crosswalk's own broader cohort of 1,716
 stays, the spec's revised-only rule reproduces each lab's crosswalk coverage to within 0.3

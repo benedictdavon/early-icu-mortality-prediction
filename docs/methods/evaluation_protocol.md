@@ -1,6 +1,9 @@
 # Evaluation protocol
 
-Every result in this repository uses the protocol below. The prediction is made
+This protocol covers the corrected, bedside, trajectory and medication experiments.
+The [shared-input benchmark](../reports/shared_input_benchmark.md) uses the same cohort
+and split, but it compares models out-of-fold on the training patients under its
+[own protocol](../shared_input_benchmark_protocol.md). The prediction is made
 six hours after ICU admission, and the outcome is death during the same hospital
 admission.
 

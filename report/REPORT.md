@@ -18,14 +18,14 @@ All model selection used validation data, each selected model was scored once on
 the test split, and comparisons use paired bootstrap intervals over patients.
 
 **Results.** The audit found eight defects that inflated the original score.
-Fixing them lowered test average precision (AP) from 0.63 to 0.48. On the
+Fixing them lowered LightGBM's test average precision (AP) from 0.63 to 0.48. On the
 corrected cohort, adding structured bedside assessments raised test AP to 0.644
-and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.120 to 0.175). A
+and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.119 to 0.175). A
 follow-up ensemble reached AP 0.650 and AUROC 0.863, but that further gain is
 within the bootstrap noise. The ensembles are well calibrated (Brier 0.0995,
 calibration slope 1.03), and discrimination holds across age groups, sexes and
 first ICU units (AUROC 0.81 to 0.89). Rerunning the published code reproduced
-every reported number exactly.
+the corrected, bedside, trajectory and medication results exactly.
 
 **Conclusion.** Adding clinical inputs improved the models far more than changing
 the model type. Neurologic assessments charted in the first hours contributed the
@@ -133,8 +133,8 @@ other defects.
 |---|---:|---:|
 | Cohort | 16,922 | 16,651 |
 | Mortality | 20.9% | 18.2% |
-| Best tabular test AP | 0.629 | 0.483 |
-| Best tabular test AUROC | 0.848 | 0.788 |
+| LightGBM test AP | 0.629 | 0.483 |
+| LightGBM test AUROC | 0.848 | 0.788 |
 
 ### 6.2 Corrected benchmark
 
@@ -156,7 +156,7 @@ the [corrected benchmark](../docs/reports/corrected_benchmark.md).
 ### 6.3 Bedside and trajectory models
 
 On validation, adding structured exams and bedside measurements raised
-LightGBM's AP from 0.527 to 0.643, and shuffling the neurologic inputs alone
+LightGBM's AP from 0.526 to 0.643, and shuffling the neurologic inputs alone
 lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
 
 | Model | AP | AUROC |
@@ -171,7 +171,7 @@ lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
   <img alt="ROC and precision-recall curves on 3,331 test patients for the trajectory hybrid, bedside ensemble, LightGBM baseline and MAFNet-T+S" src="../figures/roc_pr_light.png">
 </picture>
 
-The bedside ensemble improves on the baseline by 0.146 AP (95% CI 0.120 to 0.175)
+The bedside ensemble improves on the baseline by 0.146 AP (95% CI 0.119 to 0.175)
 and 0.059 AUROC (0.048 to 0.072). The trajectory hybrid's further gain of 0.006
 AP (−0.003 to 0.015) is not significant. Details are in
 the [bedside and trajectory report](../docs/reports/bedside_benchmark.md).
@@ -216,14 +216,15 @@ not reported. Trajectory-hybrid results:
 | CCU | 358 | 19.0% | 0.894 (0.857–0.928) | 0.95 | withheld |
 | Neuro SICU | 107 | 34.6% | 0.835 (0.744–0.918) | 1.12 | withheld |
 
-Discrimination is similar across groups. It is lowest in patients 80 and over
-and in the MICU, partly because age and unit already explain some of the risk
+Discrimination is similar across groups. The lowest AUROC is in the TSICU (0.81),
+with a wide interval. Patients 80 and over and the MICU are the two groups whose
+intervals sit below the overall value, partly because age and unit already explain some of the risk
 those groups share. Calibration is close to the overall mild under-prediction
 in most groups, and the CCU predictions are too compressed (slope 1.27). The
 clearest gap is at the threshold: one cut-off flags 90% of deaths in the oldest
 group but 67% in patients under 50 and 46% in the CVICU, where mortality is
-5.9%. The trajectory hybrid's small gain over the bedside ensemble is spread
-evenly across groups. The pooled Neuro intermediate and stepdown units (125
+5.9%. The trajectory hybrid's difference from the bedside ensemble is small in every
+group. The pooled Neuro intermediate and stepdown units (125
 patients) had too few deaths to evaluate. Details:
 the [subgroup analysis](../docs/reports/subgroup_analysis.md).
 
@@ -276,7 +277,8 @@ exclusion of demo patients ([eICU handoff](../docs/reports/external_validation_s
 ## 8. Reproducibility
 
 The whole pipeline runs from one command, and a synthetic demo runs it on a CPU in
-CI. Every number in this report was regenerated exactly from the published code
+CI. The corrected, bedside, trajectory and medication results were regenerated
+exactly from the published code
 ([reproducibility record](../docs/reports/reproducibility.md)). Setup and commands are in
 the [README](../README.md).
 

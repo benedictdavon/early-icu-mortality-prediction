@@ -60,9 +60,9 @@ contain MIMIC patient lists and are not published.
 
 ## Evaluation
 
-All models use one patient-grouped, stratified split: 9,990 training, 3,330
+All models share one patient-grouped, stratified split: 9,990 training, 3,330
 validation and 3,331 test patients. Preprocessing is fit on the training set.
-Early stopping, calibration, thresholds and model selection use the validation
+For the historical MIMIC-only models, early stopping, calibration, thresholds and model selection use the validation
 set, and each model is fixed before the test set is scored. Confidence intervals
 come from 1,000 paired bootstrap resamples of patients. See the
 [evaluation protocol](docs/methods/evaluation_protocol.md).
@@ -83,7 +83,7 @@ calibration, and precision, recall, F1, specificity and NPV at chosen thresholds
 | Profile | Out-of-fold AP, 9,990 training patients | Validation AP, 3,330 patients (scored once) | Validation calibration slope |
 |---|---:|---:|---:|
 | `xgboost_primary` | 0.560 [0.536, 0.584] | 0.572 | 1.065 |
-| `xgboost_tier1_sensitivity` | 0.540 [0.516, 0.564] | 0.545 | 1.107 |
+| `xgboost_tier1_sensitivity` | 0.540 [0.516, 0.564] | 0.544 | 1.107 |
 
 - **Against MAFNet.** MAFNet-T+S minus XGBoost on the primary profile was
   −0.0004 AP (paired 95% interval −0.014 to 0.014). That missed the
@@ -110,7 +110,7 @@ Test set, 3,331 patients, 606 deaths:
 | LightGBM on the original measurement channels | 0.4981 | 0.8021 | 0.1202 | 0.88 |
 | MAFNet-T+S (validation-selected checkpoint) | 0.4738 | 0.7803 | 0.1233 | 0.96 |
 
-The bedside ensemble improves on the LightGBM baseline by 0.146 AP (95% CI 0.120
+The bedside ensemble improves on the LightGBM baseline by 0.146 AP (95% CI 0.119
 to 0.175). The trajectory hybrid's further gain of 0.0057 AP (−0.0031 to 0.0154)
 is not significant. Both ensembles are well calibrated, with an expected
 calibration error of about 0.02, but slightly under-predict overall: 16.8% mean
@@ -136,7 +136,7 @@ the [corrected benchmark](docs/reports/corrected_benchmark.md).
   On the eICU demo, GCS and RASS were charted far less often than in MIMIC
   (GCS in about 40% of stays against 88–89%), so external inputs will be
   sparser.
-- Calibration was only measured on this cohort's test set. Predicted risks will
+- Calibration was only measured on MIMIC-IV patients from this extract. Predicted risks will
   drift in a new population, and no clinical decision threshold has been set.
 - Subgroup results ([subgroup analysis](docs/reports/subgroup_analysis.md)): AUROC is
   0.81 to 0.89 across age groups, sexes and first ICU units, and calibration is
