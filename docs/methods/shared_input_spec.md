@@ -1,6 +1,6 @@
-# Shared-input specification v1 (MIMIC-IV → eICU)
+# Shared-input specification (MIMIC-IV → eICU)
 
-This step sits between the feasibility check and model training. It freezes the cohort, label,
+This is the record of spec v1. It sits between the feasibility check and model training. It freezes the cohort, label,
 input profiles and timing rules for a MAFNet / XGBoost / regularized logistic regression
 comparison. The models are trained on MIMIC only and tested later on eICU. No model was fitted
 and no eICU outcome was scored. Every number below is aggregate. Counts of 1–9 patients appear
@@ -14,9 +14,9 @@ as `<10`, and so does any figure from which such a count could be derived.
 | `primary` (Tier 1 + 24 Tier 2 labs) | **Blocked** | No defensible eICU availability estimate for **lactate**. The frozen pathway rule rejects a MIMIC median taken from a faster pathway than the eICU source. The only MIMIC lactate item with training data, 50813, is in the Blood Gas category (analyzer results; median 3 min). Items 53154 (chemistry) and 52442 have no training rows. The eICU `lactate` pathway is undocumented, and its revised entry lags the draw by a median 26 min on the demo. Under the frozen rule, eICU lactate is always excluded, while MIMIC training would use it. Unblocking needs one of two things: (a) evidence of the eICU lactate pathway, or a turnaround from a matching pathway; or (b) an owner decision recorded as a new spec version, for example v2 without lactate. The other 23 labs are resolved. |
 
 **Superseded for the primary profile.** The lactate block was resolved by option (b):
-spec v2 ([`eicu_shared_inputs_v2.yaml`](../configs/external/eicu_shared_inputs_v2.yaml))
+spec v2 ([`eicu_shared_inputs_v2.yaml`](../../configs/external/eicu_shared_inputs_v2.yaml))
 drops lactate from both sources and leaves every other rule unchanged. The models were then
-compared and frozen under v2 ([shared-input benchmark](mimic_benchmark_v2.md)). This report
+compared and frozen under v2 ([shared-input benchmark](../reports/shared_input_benchmark.md)). This report
 is kept as the v1 record.
 
 **External-test readiness (separate): not ready.** Two prerequisites remain: credentialed
@@ -58,7 +58,7 @@ agree, and there is one stay per subject. The training split has 9,990 stays.
 
 ## Profiles and channels
 
-[`configs/external/eicu_shared_inputs_v1.yaml`](../configs/external/eicu_shared_inputs_v1.yaml)
+[`configs/external/eicu_shared_inputs_v1.yaml`](../../configs/external/eicu_shared_inputs_v1.yaml)
 lists 47 inputs in a fixed order: 3 static, 20 Tier 1 and 24 Tier 2. For each input it records:
 
 - the unit or scale,
@@ -130,9 +130,6 @@ eICU percentages below use the final labeled adult demo denominator.
 | 22 | plateau_pressure | respiratory | cmH2O | 224696 | respiratoryCharting: Plateau Pressure | 23.2 | 4.7 | 17.0 |
 | 23 | resp_rate_total | respiratory | breaths/min | 224690 | respiratoryCharting: Total RR | 31.4 | 9.5 | 17.5 |
 
-| Order | Lab | MIMIC item | Valid pairs | Patients | Median (IQR) min | Status | MIMIC train % | eICU revised-only % | eICU two-term % |
-|---:|---|---|---:|---:|---|---|---:|---:|---:|
-
 **MIMIC-side checks.**
 
 - Training coverage matches the feasibility figures: heart rate 96%, GCS 89%, RASS 68%,
@@ -162,7 +159,7 @@ available. The second term only stops a result being used at its draw time where
 offset merely repeats the draw time.
 
 **Turnaround table.**
-[`configs/external/mimic_lab_turnaround_v1.json`](../configs/external/mimic_lab_turnaround_v1.json)
+[`configs/external/mimic_lab_turnaround_v1.json`](../../configs/external/mimic_lab_turnaround_v1.json)
 holds the median of `storetime − charttime` minutes for training-split index stays.
 
 - **Population:** draws in the first six ICU hours, with `hadm_id` either the index admission or
@@ -182,6 +179,9 @@ holds the median of `storetime − charttime` minutes for training-split index s
   it differs from two-term coverage by fewer than 10 stays.
 - **eICU two-term %:** coverage under the frozen rule.
 
+| Order | Lab | MIMIC item | Valid pairs | Patients | Median (IQR) min | Status | MIMIC train % | eICU revised-only % | eICU two-term % |
+|---:|---|---|---:|---:|---|---|---:|---:|---:|
+| 24 | bun | 51006 | 7,137 | 6,489 | 65 (53–82) | resolved | 56.0 | 32.7 | 30.9 |
 | 25 | creatinine | 50912 | 7,161 | 6,505 | 65 (53–83) | resolved | 56.1 | 32.6 | 30.8 |
 | 26 | glucose | 50931 | 6,099 | 5,483 | 67 (55–84.5) | resolved | 47.8 | 33.3 | 31.5 |
 | 27 | sodium | 50983 | 6,835 | 6,114 | 66 (54–84) | resolved | 52.8 | 33.9 | 32.1 |
@@ -205,9 +205,6 @@ holds the median of `storetime − charttime` minutes for training-split index s
 | 45 | phosphate | 50970 | 5,794 | 5,254 | 67 (55–85) | resolved | 45.7 | — | 11.2 |
 | 46 | ptt | 51275 | 6,944 | 5,484 | 48 (36–66) | resolved | 49.9 | — | 9.7 |
 | 47 | rdw | 51277 | 7,959 | 6,370 | 31 (20–46) | resolved | 59.6 | — | 23.8 |
-
-max crosswalk diff 0.29999999999999893 two-term cost range 0.09999999999999964 2.1000000000000014
-{'rule': 'stay-level', 'stays_kept_in_S1': 700, 'pct_of_labeled_kept': 46.8, 'stays_dropped_vital_feed': 463, 'stays_dropped_arterial_feed': 145, 'stays_dropped_neuro_feed': 271, 'stays_dropped_respiratory_feed': 375, 'rejected_alternative_hospital_level_kept': 213}
 
 **Reconciliation with the earlier crosswalk.** On the crosswalk's own broader cohort of 1,716
 stays, the spec's revised-only rule reproduces each lab's crosswalk coverage to within 0.3
@@ -313,7 +310,7 @@ CRLF checkout will differ.
 | `tests/test_shared_inputs.py` | `235f3f154af4fb7046ca8b165cbbd273651fe3387eb01eecb713c2f8c5fd500c` | yes |
 | `tests/test_eicu_adapter.py` | `9f515de6f3948a8a45e65eb35c639027616e0eacd3ef1a0b57698686e9442c4e` | yes |
 | `src/external/__init__.py`, `tools/eicu_demo_feasibility.py`, `tools/eicu_importance_by_status.py` | — | yes |
-| `docs/eicu_shared_inputs_v1.md` (this report) | — | yes (`!docs/*.md`) |
+| `docs/methods/shared_input_spec.md` (this report) | — | yes |
 | `docs/eicu_feasibility/` (incl. `spec_v1/validation.json`) | — | no, local (`docs/*` ignored); regenerate with `tools/eicu_demo_feasibility.py` and the `validate` command above |
 | `data/eicu-crd-demo-2.0.1/`, MIMIC `data/` | — | no, local (`data/` ignored) |
 

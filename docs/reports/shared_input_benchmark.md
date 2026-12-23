@@ -1,7 +1,7 @@
-# MIMIC-only benchmark under shared-input spec v2
+# Shared-input benchmark
 
-Run on 2026-11-29 under the protocol
-[`mimic_benchmark_v2_protocol.md`](mimic_benchmark_v2_protocol.md), which was hashed
+MIMIC-only comparison under shared-input spec v2, run on 2026-11-29. The
+[protocol](../shared_input_benchmark_protocol.md) was hashed
 before any model was fitted (`9c3eb216…`). Every figure here is an aggregate over at
 least 10 patients. Patient-level files stay in the gitignored `results/` directory.
 This is academic research, not a clinical tool.
@@ -20,11 +20,11 @@ This is academic research, not a clinical tool.
 - **CPU cost:** single-thread end-to-end latency is 33 ms median and 41 ms p95 per
   patient on the primary profile. About 30 ms of that is building features from
   the patient's observations; the three-seed model itself takes 3 ms.
-- **Lab gain:** the 23 labs help every model. XGBoost gains +0.020 AP [0.011, 0.029].
+- **Lab gain:** the 23 labs help every model. XGBoost gains +0.020 AP [0.010, 0.029].
 
 ## Setup
 
-- **Spec:** [`configs/external/eicu_shared_inputs_v2.yaml`](../configs/external/eicu_shared_inputs_v2.yaml),
+- **Spec:** [`configs/external/eicu_shared_inputs_v2.yaml`](../../configs/external/eicu_shared_inputs_v2.yaml),
   `37e687a9…`. It is v1 with lactate removed from MIMIC and eICU alike (owner
   decision). MIMIC's only usable lactate item is a blood-gas analyzer result, and the
   eICU lactate pathway is unverified. All other rules, including the turnaround table
@@ -92,8 +92,8 @@ primary profile, against +0.002.
 | Model | AP primary − AP tier1 [95% CI] |
 |---|---|
 | Logistic regression | +0.021 [0.010, 0.033] |
-| XGBoost | +0.020 [0.011, 0.029] |
-| MAFNet-T+S | +0.014 [0.003, 0.026] |
+| XGBoost | +0.020 [0.010, 0.029] |
+| MAFNet-T+S | +0.014 [0.002, 0.026] |
 
 All three intervals exclude zero.
 
@@ -102,7 +102,7 @@ All three intervals exclude zero.
 | Comparison | Primary | Tier 1 |
 |---|---|---|
 | MAFNet − XGBoost | −0.0004 [−0.014, 0.014] | +0.006 [−0.008, 0.020] |
-| MAFNet − logistic regression | +0.041 [0.025, 0.056] | +0.048 [0.032, 0.063] |
+| MAFNet − logistic regression | +0.040 [0.025, 0.056] | +0.048 [0.032, 0.063] |
 | XGBoost − logistic regression | +0.041 [0.026, 0.054] | +0.042 [0.028, 0.055] |
 
 Neither profile shows a difference between MAFNet and XGBoost. The intervals
@@ -176,12 +176,12 @@ The role-assignment hash is `c04aad1f…`. Each local bundle holds the exact
 | Profile | Set | AP | AUROC | Brier | Cal. intercept | Cal. slope | Mean predicted / observed |
 |---|---|---|---|---|---|---|---|
 | primary | Development check (validation) | **0.572** | 0.840 | 0.1086 | 0.186 | 1.065 | 0.170 / 0.182 |
-| tier1 | Development check (validation) | 0.545 | 0.820 | 0.1127 | 0.239 | 1.107 | 0.170 / 0.182 |
+| tier1 | Development check (validation) | 0.544 | 0.820 | 0.1127 | 0.239 | 1.107 | 0.170 / 0.182 |
 | primary | Calibration set (early-stopping patients, optimistic) | 0.529 | 0.840 | 0.1084 | 0.014 | 1.012 | 0.175 / 0.175 |
 | tier1 | Calibration set (early-stopping patients, optimistic) | 0.490 | 0.810 | 0.1144 | 0.012 | 1.010 | 0.175 / 0.175 |
 
 The development check agrees with the OOF estimates: 0.572 against 0.560 for primary,
-and 0.545 against 0.540 for Tier 1. On the validation split the refit slightly
+and 0.544 against 0.540 for Tier 1. On the validation split the refit slightly
 under-predicts, with a mean predicted risk of 0.170 against 0.182 observed
 (intercept +0.19 for primary, +0.24 for Tier 1). The bundles were not recalibrated on
 validation: that would spend the development-check patients. An external evaluation
@@ -258,7 +258,7 @@ The probabilities were not saved and not compared with outcomes.
 ## Reproduce
 
 These commands need the credentialed MIMIC-IV extract under `data/` (see the
-[data contract](data_contract.md)). They write only to the gitignored
+[data contract](../data_contract.md)). They write only to the gitignored
 `results/mimic_benchmark_v2/`.
 
 ```bash
@@ -306,11 +306,11 @@ synthetic tests in `tests/test_mimic_benchmark_v2.py`:
 |---|---|---|
 | `configs/external/eicu_shared_inputs_v2.yaml` | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` | yes |
 | `configs/external/mimic_lab_turnaround_v1.json` (reused) | `053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8` | yes |
-| `docs/mimic_benchmark_v2_protocol.md` | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes |
+| `docs/shared_input_benchmark_protocol.md`, as frozen | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes, at `89b50b6` under its old name |
 | `src/external/benchmark_v2.py` | `939a0db471a1ff5a5cb1aae58d52b2ff59ef7105a2659d10d333284b4818bfa7` | yes |
 | `tools/mimic_benchmark_v2.py` | `3c1518c990286d7b57f827ec7ade7de5aa8522a2addd8d6ab58c5daebbdd0b0b` | yes |
 | `tests/test_mimic_benchmark_v2.py` | `774406c7ebe89e12abee631156cd2f66ff5fef1070ca850675e0a14fe5faaf4e` | yes |
-| `docs/mimic_benchmark_v2.md` (this report) | — | yes |
+| `docs/reports/shared_input_benchmark.md` (this report) | — | yes |
 | `results/mimic_benchmark_v2/` (event cache, OOF probabilities, fold-1 models, bundles, JSON summaries, logs) | — | no, local and gitignored |
 
 These v1 files are unchanged:
@@ -321,6 +321,14 @@ These v1 files are unchanged:
 
 Source revision: the run used `fe260b5` plus the files above, which were then
 uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
+
+**Later link and path edits.** The documents were renamed in December 2026. `benchmark_v2.py` and
+`tools/mimic_benchmark_v2.py` now point to
+the new names, so their hashes differ from the ones recorded here. Only document
+paths in comments, messages, the protocol location and its pinned hash changed.
+In the protocol itself, only the link to this report changed. Its hash is now
+`ede856ddf45dba04c5ad3c0b6779e720d15936e466e4f04b9a65acc0f2286986`.
+Result files record the hash as frozen.
 
 ## Next blocker for an external score
 

@@ -53,7 +53,7 @@ def _layout(rows):
 
 def _label(row):
     if not row["estimable"]:
-        return f"{row['group']}  (n={row['n']:,}; too few deaths)"
+        return f"{row['group']}  (n={row['n']:,}; not reported)"
     return f"{row['group']}  (n={row['n']:,}, {row['deaths']:,} deaths)"
 
 

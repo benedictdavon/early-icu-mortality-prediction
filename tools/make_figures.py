@@ -161,9 +161,40 @@ def figure_calibration(series, theme, path):
     plt.close(fig)
 
 
-# Counts of 1-9 patients are shown as "fewer than 10" (project rule: no published cell
-# may describe fewer than 10 patients).
+# Project rule: no published count may describe 1-9 patients, directly or by subtraction.
 SMALL_CELL = 10
+
+
+EXCLUSIONS = {
+    "excluded_no_records": "no charted records",
+    "excluded_left_icu_before_prediction": "left the ICU before hour {hours}",
+    "excluded_died_before_prediction": "died before hour {hours}",
+}
+
+
+def pool_small_exclusions(flow: dict) -> list[dict]:
+    """Exclusion counts, with any count of 1-9 merged into its neighbour.
+
+    Hiding a small count is not enough: the cohort sizes before and after are
+    published, so a single hidden step could be recovered by subtraction.
+    """
+    groups = [{"reasons": [key], "count": int(flow[key])} for key in EXCLUSIONS]
+    while len(groups) > 1:
+        small = next((i for i, g in enumerate(groups) if 0 < g["count"] < SMALL_CELL), None)
+        if small is None:
+            break
+        first = min(small, len(groups) - 2)
+        a, b = groups[first:first + 2]
+        groups[first:first + 2] = [{"reasons": a["reasons"] + b["reasons"], "count": a["count"] + b["count"]}]
+    return groups
+
+
+def publishable_flow(flow: dict) -> dict:
+    """Cohort flow with small exclusions merged and any other small count hidden."""
+    rest = {key: value for key, value in flow.items() if key not in EXCLUSIONS}
+    groups = [{**g, "count": suppress_small_counts({"count": g["count"]})["count"]}
+              for g in pool_small_exclusions(flow)]
+    return {**suppress_small_counts(rest), "exclusions": groups}
 
 
 def suppress_small_counts(flow: dict) -> dict:
@@ -187,9 +218,10 @@ def flow_steps(flow: dict, split_counts: dict | None) -> list[tuple[str, str | N
         (f"{flow['first_icu_stays']:,} first ICU stays",
          f"{flow['excluded_repeat_icu_stays']:,} repeat stays excluded"),
         (f"{flow['final_cohort']:,} eligible at hour {hours}",
-         f"{_count(flow['excluded_no_records'])} with no charted records\n"
-         f"{_count(flow['excluded_left_icu_before_prediction'])} left the ICU before hour {hours}\n"
-         f"{_count(flow['excluded_died_before_prediction'])} died before hour {hours}"),
+         "\n".join(
+             f"{_count(group['count'])} excluded: "
+             + "\n  or ".join(EXCLUSIONS[reason].format(hours=hours) for reason in group["reasons"])
+             for group in flow["exclusions"])),
     ]
     if split_counts:
         steps.append((
@@ -248,7 +280,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     series = load_series(args.bedside_metrics, args.trajectory_metrics)
-    flow = suppress_small_counts(json.loads(args.cohort_flow.read_text(encoding="utf-8")))
+    flow = publishable_flow(json.loads(args.cohort_flow.read_text(encoding="utf-8")))
     split_counts = split_counts_from_meta(args.split_manifest_meta)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     written = []

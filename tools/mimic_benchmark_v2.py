@@ -1,4 +1,4 @@
-"""MIMIC-only benchmark under shared-input spec v2 (protocol: docs/mimic_benchmark_v2_protocol.md).
+"""MIMIC-only benchmark under shared-input spec v2 (protocol: docs/shared_input_benchmark_protocol.md).
 
 Subcommands (run in this order; every output is local under results/mimic_benchmark_v2/, gitignored):
 
@@ -41,13 +41,14 @@ from external import benchmark_v2 as bm  # noqa: E402
 from external import shared_inputs as si  # noqa: E402
 
 SPEC = ROOT / "configs/external/eicu_shared_inputs_v2.yaml"
-PROTOCOL = ROOT / "docs/mimic_benchmark_v2_protocol.md"
-PROTOCOL_SHA256 = "9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509"
+PROTOCOL = ROOT / "docs/shared_input_benchmark_protocol.md"
+# Re-pinned 2026-12-23 after a link-only edit. Hash at freezing: 9c3eb216…, in commit 89b50b6.
+PROTOCOL_SHA256 = "ede856ddf45dba04c5ad3c0b6779e720d15936e466e4f04b9a65acc0f2286986"
 OUT = ROOT / "results/mimic_benchmark_v2"
 CACHE = OUT / "cache"
 MODELS = ("logistic", "xgboost", "mafnet")
 PROFILES = ("primary", "tier1_sensitivity")
-V1_HASHES = {   # recorded in docs/eicu_shared_inputs_v1.md; v1 must stay byte-identical (LF-normalized)
+V1_HASHES = {   # recorded in docs/methods/shared_input_spec.md; v1 must stay byte-identical (LF-normalized)
     "configs/external/eicu_shared_inputs_v1.yaml": "6841dc36233aee73e17f95cc80f645d9a81550f0fd41e5cf295ff1cb0efee2e5",
     "configs/external/mimic_lab_turnaround_v1.json": "053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8",
 }
@@ -73,7 +74,7 @@ def revision():
 
 def load_spec_checked():
     if si.sha256(PROTOCOL) != PROTOCOL_SHA256:
-        raise SystemExit("docs/mimic_benchmark_v2_protocol.md changed after it was frozen; refusing to run")
+        raise SystemExit("docs/shared_input_benchmark_protocol.md changed after it was frozen; refusing to run")
     return si.load_spec(SPEC)
 
 

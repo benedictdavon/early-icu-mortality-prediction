@@ -101,12 +101,29 @@ def test_make_figures_rejects_metrics_without_curves(tmp_path):
         make_figures.load_series(paths["bedside"], paths["trajectory"])
 
 
+def test_small_exclusions_are_merged_so_they_cannot_be_recovered():
+    import make_figures
+
+    flow = {"prediction_hours": 6, "patients_with_icu_stays": 900, "first_icu_stays": 900,
+            "excluded_repeat_icu_stays": 100, "final_cohort": 797, "excluded_no_records": 4,
+            "excluded_left_icu_before_prediction": 60, "excluded_died_before_prediction": 39}
+    shown = make_figures.publishable_flow(flow)
+    assert [g["count"] for g in shown["exclusions"]] == [64, 39]
+    assert not any(key in shown for key in make_figures.EXCLUSIONS)
+    text = make_figures.flow_steps(shown, None)[2][1]
+    assert text == ("64 excluded: no charted records\n  or left the ICU before hour 6\n"
+                    "39 excluded: died before hour 6")
+    last_small = make_figures.pool_small_exclusions({**flow, "excluded_no_records": 40,
+                                                     "excluded_died_before_prediction": 3})
+    assert [g["count"] for g in last_small] == [40, 63]
+
+
 def test_flow_counts_below_ten_are_suppressed():
     import make_figures
 
-    flow = {"prediction_hours": 6, "excluded_no_records": 5, "excluded_died_before_prediction": 148,
+    flow = {"prediction_hours": 6, "excluded_no_records": 3, "excluded_died_before_prediction": 42,
             "excluded_left_icu_before_prediction": 0}
     shown = make_figures.suppress_small_counts(flow)
     assert shown == {"prediction_hours": 6, "excluded_no_records": "<10",
-                     "excluded_died_before_prediction": 148, "excluded_left_icu_before_prediction": 0}
+                     "excluded_died_before_prediction": 42, "excluded_left_icu_before_prediction": 0}
     assert make_figures._count(shown["excluded_no_records"]) == "fewer than 10"

@@ -1,6 +1,6 @@
 """External evaluation of the frozen MIMIC XGBoost bundles on eICU-CRD v2.0.
 
-Protocol: docs/eicu_external_v2_protocol.md and configs/external/eicu_external_v2.yaml.
+Protocol: docs/external_validation_protocol.md and configs/external/eicu_external_v2.yaml.
 
 The pipeline is gated:
 

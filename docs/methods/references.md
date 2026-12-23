@@ -59,7 +59,7 @@
 - Pollard TJ, et al. **The eICU Collaborative Research Database, a freely
   available multi-center database for critical care research.** *Scientific
   Data*, 2018. [PhysioNet](https://physionet.org/content/eicu-crd/2.0/)
-  A candidate for external validation.
+  The planned external validation dataset.
 - A benchmark of mortality prediction on MIMIC-IV, including boosted trees:
   [arXiv:2401.15290](https://arxiv.org/abs/2401.15290). Its numbers are not
   directly comparable, because the cohort, prediction time, inputs and split

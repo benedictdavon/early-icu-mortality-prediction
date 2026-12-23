@@ -1,6 +1,8 @@
-# eICU external evaluation: status and handoff (phase: runner ready, not scored)
+# External validation status
 
-Date: 2026-11-29. **No external performance estimate was produced.** An authorized
+**Runner ready, not scored.**
+
+As of 2026-11-29, **no external performance estimate was produced.** An authorized
 full eICU-CRD v2.0 release is not present on this machine, so the demo-to-full
 patient separation could not be checked. Everything needed for the scored run is
 frozen, tested and rehearsed. Running it takes one command, given below.
@@ -9,11 +11,11 @@ frozen, tested and rehearsed. Running it takes one command, given below.
 
 | Item | Path | In the public repository |
 |---|---|---|
-| Protocol (human-readable, hash-frozen) | [`docs/eicu_external_v2_protocol.md`](eicu_external_v2_protocol.md) | yes |
-| Protocol (machine-readable: release checks, separation rules, cohort, bundle hashes, metrics, disclosure) | [`configs/external/eicu_external_v2.yaml`](../configs/external/eicu_external_v2.yaml) | yes |
-| Library: gates, chunked readers, frozen-bundle inference, metrics, disclosure | [`src/external/eicu_external.py`](../src/external/eicu_external.py) | yes |
-| Runner CLI | [`tools/eicu_external_v2.py`](../tools/eicu_external_v2.py) | yes |
-| Synthetic tests (18) | [`tests/test_eicu_external_v2.py`](../tests/test_eicu_external_v2.py) | yes |
+| Protocol (human-readable, hash-frozen) | [`docs/external_validation_protocol.md`](../external_validation_protocol.md) | yes |
+| Protocol (machine-readable: release checks, separation rules, cohort, bundle hashes, metrics, disclosure) | [`configs/external/eicu_external_v2.yaml`](../../configs/external/eicu_external_v2.yaml) | yes |
+| Library: gates, chunked readers, frozen-bundle inference, metrics, disclosure | [`src/external/eicu_external.py`](../../src/external/eicu_external.py) | yes |
+| Runner CLI | [`tools/eicu_external_v2.py`](../../tools/eicu_external_v2.py) | yes |
+| Synthetic tests (18) | [`tests/test_eicu_external_v2.py`](../../tests/test_eicu_external_v2.py) | yes |
 | Frozen bundles (contain MIMIC patient lists) | `results/mimic_benchmark_v2/bundles/` | no, gitignored |
 | Rehearsal output, including row-level demo predictions | `results/eicu_external_v2/rehearsal/` | no, gitignored |
 
@@ -26,12 +28,6 @@ The scored run needs two things:
 2. **A passing separation audit on that copy.** The audit runs automatically inside
    `score`. Until it passes, no full-release outcome is read.
 
-**Where I looked:**
-- `configs/paths.yaml` does not exist; only `paths.example.yaml`, with placeholders, does.
-- `data/` holds MIMIC-IV extracts and `eicu-crd-demo-2.0.1` only.
-- The project tree has no other eICU `patient` table and no eICU environment
-  variable. The search was limited to these documented locations.
-
 **Command to run once the release is in place:**
 
 ```bash
@@ -40,14 +36,14 @@ python tools/eicu_external_v2.py score --full-dir <path to the eicu-crd 2.0 file
 
 `score` also needs the two frozen bundles under `results/mimic_benchmark_v2/bundles/`.
 They hold MIMIC patient lists, so they are not published. A credentialed user can
-rebuild them with `tools/mimic_benchmark_v2.py refit` (see
-[`mimic_benchmark_v2.md`](mimic_benchmark_v2.md#reproduce)), but `check` accepts them
+rebuild them with `tools/mimic_benchmark_v2.py refit` (see the
+[shared-input benchmark](shared_input_benchmark.md#reproduce)), but `check` accepts them
 only if every inference file matches the hashes pinned in the protocol config. A
 rebuild on another platform or library version may not match byte for byte.
 The MIMIC coverage column comes from the local
 `docs/eicu_feasibility/spec_v1/validation.json`, written by
-`tools/eicu_shared_spec.py validate` (see
-[`eicu_shared_inputs_v1.md`](eicu_shared_inputs_v1.md#reproduce)). Without it, that
+`tools/eicu_shared_spec.py validate` (see the
+[shared-input spec](../methods/shared_input_spec.md#reproduce)). Without it, that
 column is left empty.
 
 What `score` does, in order:
@@ -152,7 +148,7 @@ on a generated release, demo and bundle. It checks:
   - Recalibrating would be a separate study.
 - **Missingness:** eICU coverage is reported beside MIMIC training coverage. On the
   demo, GCS and RASS were charted far less often than in MIMIC: GCS 40% vs 88–89%,
-  RASS 14% vs 68%, per `eicu_shared_inputs_v1.md`. A lower external AP may reflect
+  RASS 14% vs 68%, per the [shared-input spec](../methods/shared_input_spec.md). A lower external AP may reflect
   those sparser inputs as well as genuine transport loss.
 
 ## Reproduce this phase
@@ -184,7 +180,7 @@ suite passed 513 tests in about 2 minutes.
 
 | File | SHA-256 |
 |---|---|
-| `docs/eicu_external_v2_protocol.md` (LF) | `ef3db62742532cb2147340a6b6433b6017a2917364ce670e7637e857d295d13b` |
+| `docs/external_validation_protocol.md` (LF), as frozen | `ef3db62742532cb2147340a6b6433b6017a2917364ce670e7637e857d295d13b` |
 | `configs/external/eicu_external_v2.yaml` (LF) | `91e783896685f7676e181fc8aadb5180010c1a9250f377b7acdea8877793e1c9` |
 | `configs/external/eicu_shared_inputs_v2.yaml` (LF) | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` |
 | `src/external/eicu_external.py` (LF) | `be069e906c4a6932deb6416a102cd64574953bb60a352adf694da859d964d20a` |
@@ -199,5 +195,14 @@ and the v1 spec `6841dc36…`.
 
 Source revision: this phase ran on `fe260b5` plus the files above, which were then
 uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
+
+**Later link and path edits.** The documents were renamed in December 2026. `eicu_external.py`,
+`tools/eicu_external_v2.py`, `benchmark_v2.py` and `tools/mimic_benchmark_v2.py` now point to
+the new names, so their hashes differ from the ones recorded here. Only document
+paths in comments, messages, the protocol location and its pinned hash changed.
+In the protocol itself, only the link to the benchmark report changed. Its hash is now
+`cc8f5b515ad102adab433130d85e56f1dafeb42572876d04981647a8d38b275a`.
+The configs and bundles are byte-identical.
+
 Rebuilding the bundles would change their hashes and require a new protocol
 version.

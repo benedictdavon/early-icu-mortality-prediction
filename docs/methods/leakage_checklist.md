@@ -1,7 +1,7 @@
 # Leakage checklist
 
 I check every result against this list before reporting it. Most items come from
-a defect found in the [leakage audit](leakage_audit.md).
+a defect found in the [leakage audit](../reports/leakage_audit.md).
 
 ## Cohort and time window
 

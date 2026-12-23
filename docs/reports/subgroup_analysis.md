@@ -5,14 +5,13 @@ evaluate (test AUROC 0.81 to 0.89). Calibration is close in most groups, with
 the same mild under-prediction seen overall. The main gap shows up at a single
 screening threshold: because baseline risk differs so much between groups, one
 cut-off catches 90% of deaths in patients aged 80 and over but only 67% in
-patients under 50 and 46% in the CVICU. The trajectory hybrid's small gain over
-the bedside ensemble is spread evenly across groups. No group is reliably worse
-off with it.
+patients under 50 and 46% in the CVICU. The trajectory hybrid differs little from
+the bedside ensemble in any group, and no group is reliably worse off with it.
 
 ## Setup
 
 - Models: the frozen trajectory hybrid and bedside ensemble described in
-  [bedside_benchmark.md](bedside_benchmark.md). Nothing was refitted. Replaying
+  the [bedside and trajectory report](bedside_benchmark.md). Nothing was refitted. Replaying
   the saved models on the test split reproduced the recorded overall AP and
   AUROC exactly before any subgroup was scored.
 - Patients: the 3,331 test patients (606 deaths).
@@ -34,9 +33,11 @@ off with it.
 - Uncertainty: 95% percentile intervals from 1,000 patient bootstrap resamples
   drawn within each group. Paired differences use the same resamples for both
   models.
-- Small numbers: following the [data contract](data_contract.md), no group,
+- Small numbers: following the [data contract](../data_contract.md), no group,
   count or derived count below 10 patients is published. A group with fewer
-  than 10 deaths or survivors reports only its size. Sensitivity and the
+  than 10 deaths or survivors reports only its size. The next-smallest group is
+  withheld too when a hidden count could otherwise be recovered by subtracting the
+  published groups from the total, which is why the Neuro SICU reports only its size. Sensitivity and the
   flagged share are withheld when any cell of the screening table (true and
   false positives and negatives) holds fewer than 10 patients. Reliability-curve
   bins in the results file are merged until each has at least 10 deaths and 10
@@ -45,13 +46,13 @@ off with it.
 ## Figures
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_forest_dark.png">
-  <img alt="Forest plot of AUROC, observed-to-predicted deaths and sensitivity at the validation threshold for each age group, sex and first ICU unit, for the trajectory hybrid and bedside ensemble" src="../figures/subgroup_forest_light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../../figures/subgroup_forest_dark.png">
+  <img alt="Forest plot of AUROC, observed-to-predicted deaths and sensitivity at the validation threshold for each age group, sex and first ICU unit, for the trajectory hybrid and bedside ensemble" src="../../figures/subgroup_forest_light.png">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_gain_dark.png">
-  <img alt="Paired differences in AP and AUROC between the trajectory hybrid and bedside ensemble in each subgroup; the differences are small and nearly all intervals include zero" src="../figures/subgroup_gain_light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../../figures/subgroup_gain_dark.png">
+  <img alt="Paired differences in AP and AUROC between the trajectory hybrid and bedside ensemble in each subgroup; the differences are small and nearly all intervals include zero" src="../../figures/subgroup_gain_light.png">
 </picture>
 
 ## Findings
@@ -62,7 +63,7 @@ off with it.
 intervals sit below the overall 0.863. Part of the drop is expected: age and
 unit both predict death, so within a single age band or unit there is less
 spread in risk for the model to separate. AP follows each group's mortality
-rate (0.45 in the CVICU at 5.9% mortality, 0.76 in the Neuro SICU at 34.6%), so
+rate (0.45 in the CVICU at 5.9% mortality, 0.71 in patients 80 and over at 29.8%), so
 it should not be compared directly across groups.
 
 **Sex.** Results are similar for women and men: AUROC 0.852 and 0.873 with
@@ -86,11 +87,11 @@ alert would miss proportionally more deaths among younger and cardiac surgery
 patients. A deployment would need to decide whether that is acceptable or use
 group-aware thresholds, and either choice should be checked prospectively.
 
-**The trajectory hybrid's gain is uniform.** Its AP and AUROC differences from
-the bedside ensemble are small in every group. All but one interval include
+**The two models differ little within groups.** The trajectory hybrid's AP and AUROC differences from
+the bedside ensemble are small in every reported group. All but one interval include
 zero. The exception is AUROC in patients under 50 (+0.013, 0.000 to 0.029),
 whose lower bound only just clears zero. The CVICU leans the other way (AUROC
-−0.010, −0.023 to 0.000) but its interval includes zero. With 13 subgroups per
+−0.010, −0.023 to 0.000) but its interval includes zero. With 12 subgroups per
 metric, one or two borderline intervals are expected by chance.
 
 ## Caveats
@@ -98,8 +99,7 @@ metric, one or two borderline intervals are expected by chance.
 - These are exploratory results. Every patient was in a test split during
   earlier development, there is no external validation, and no correction is
   made for the number of subgroups examined.
-- Several groups are small (39 deaths under 50, 35 in the CVICU, 37 in the Neuro
-  SICU), so their intervals are wide.
+- Some groups are small (39 deaths under 50, 35 in the CVICU), so their intervals are wide.
 - Sex is the administrative field recorded in MIMIC-IV. Race and ethnicity,
   insurance and language were not analyzed.
 - Groups were examined one at a time. Combinations such as older patients in a
@@ -107,7 +107,7 @@ metric, one or two borderline intervals are expected by chance.
 
 ## Full results
 
-Every number here is in [`report/subgroup_results.json`](../report/subgroup_results.json),
+Every number here is in [`report/subgroup_results.json`](../../report/subgroup_results.json),
 including reliability-curve bins. "Withheld" marks screening metrics suppressed
 under the small-number rule.
 
@@ -129,7 +129,7 @@ under the small-number rule.
 | First ICU unit: TSICU | 424 | 77 | 18.2% | 0.810 (0.747–0.870) | 0.591 (0.481–0.697) | 0.108 | 1.01 (0.83–1.20) | 0.86 (0.66–1.11) | 0.78 (0.68–0.87) | 37.3% |
 | First ICU unit: CVICU | 592 | 35 | 5.9% | 0.880 (0.821–0.937) | 0.445 (0.296–0.604) | 0.043 | 1.18 (0.84–1.53) | 0.99 (0.80–1.26) | 0.46 (0.30–0.62) | 7.4% |
 | First ICU unit: CCU | 358 | 68 | 19.0% | 0.894 (0.857–0.928) | 0.680 (0.572–0.786) | 0.097 | 0.95 (0.78–1.12) | 1.27 (1.01–1.63) | withheld | — |
-| First ICU unit: Neuro SICU | 107 | 37 | 34.6% | 0.835 (0.744–0.918) | 0.763 (0.624–0.881) | 0.150 | 1.12 (0.89–1.37) | 0.82 (0.53–1.34) | withheld | — |
+| First ICU unit: Neuro SICU | 107 | withheld | — | not reported | | | | | | |
 | First ICU unit: Neuro intermediate/stepdown | 125 | <10 | — | not reported | | | | | | |
 
 ### Bedside ensemble (threshold 0.143)
@@ -149,7 +149,7 @@ under the small-number rule.
 | First ICU unit: TSICU | 424 | 77 | 18.2% | 0.808 (0.747–0.869) | 0.586 (0.476–0.699) | 0.109 | 1.00 (0.82–1.19) | 0.93 (0.72–1.21) | 0.78 (0.68–0.87) | 39.2% |
 | First ICU unit: CVICU | 592 | 35 | 5.9% | 0.891 (0.838–0.943) | 0.449 (0.300–0.611) | 0.043 | 1.12 (0.80–1.45) | 1.07 (0.87–1.37) | 0.51 (0.34–0.68) | 8.1% |
 | First ICU unit: CCU | 358 | 68 | 19.0% | 0.887 (0.845–0.922) | 0.681 (0.573–0.784) | 0.099 | 0.89 (0.74–1.05) | 1.37 (1.11–1.74) | withheld | — |
-| First ICU unit: Neuro SICU | 107 | 37 | 34.6% | 0.823 (0.728–0.912) | 0.758 (0.629–0.872) | 0.155 | 1.14 (0.90–1.40) | 0.87 (0.54–1.53) | withheld | — |
+| First ICU unit: Neuro SICU | 107 | withheld | — | not reported | | | | | | |
 | First ICU unit: Neuro intermediate/stepdown | 125 | <10 | — | not reported | | | | | | |
 
 ### Trajectory hybrid minus bedside ensemble
@@ -169,7 +169,6 @@ under the small-number rule.
 | First ICU unit: TSICU | 0.005 (−0.016 to 0.028) | 0.003 (−0.011 to 0.017) |
 | First ICU unit: CVICU | −0.004 (−0.045 to 0.040) | −0.010 (−0.023 to 0.000) |
 | First ICU unit: CCU | −0.001 (−0.030 to 0.030) | 0.008 (−0.005 to 0.022) |
-| First ICU unit: Neuro SICU | 0.006 (−0.035 to 0.045) | 0.012 (−0.013 to 0.038) |
 
 ## Reproducing
 

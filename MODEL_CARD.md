@@ -37,7 +37,7 @@ reconstructed in both MIMIC-IV and eICU
 - `xgboost_tier1_sensitivity`: the same without the labs (126 columns).
 
 XGBoost was chosen over logistic regression and MAFNet-T+S under a decision rule
-fixed before fitting ([report](docs/mimic_benchmark_v2.md)). The fitted bundles
+fixed before fitting ([report](docs/reports/shared_input_benchmark.md)). The fitted bundles
 contain MIMIC patient lists and are not published.
 
 **Historical MIMIC-only models.**
@@ -60,18 +60,18 @@ contain MIMIC patient lists and are not published.
 
 ## Evaluation
 
-All models use one patient-grouped, stratified split: 9,990 training, 3,330
+All models share one patient-grouped, stratified split: 9,990 training, 3,330
 validation and 3,331 test patients. Preprocessing is fit on the training set.
-Early stopping, calibration, thresholds and model selection use the validation
+For the historical MIMIC-only models, early stopping, calibration, thresholds and model selection use the validation
 set, and each model is fixed before the test set is scored. Confidence intervals
 come from 1,000 paired bootstrap resamples of patients. See the
-[evaluation protocol](docs/evaluation_protocol.md).
+[evaluation protocol](docs/methods/evaluation_protocol.md).
 
 The shared-input benchmark compared its three model families out-of-fold on the
 same three patient-grouped folds of the 9,990 training patients, all reading one
 table of eligible observations. It never loaded the test split. The selected
 recipe was then refit on the training patients and scored once on the 3,330
-validation patients ([protocol](docs/mimic_benchmark_v2_protocol.md)).
+validation patients ([protocol](docs/shared_input_benchmark_protocol.md)).
 
 Metrics: average precision (AP, the main metric), AUROC, Brier score,
 calibration, and precision, recall, F1, specificity and NPV at chosen thresholds.
@@ -83,7 +83,7 @@ calibration, and precision, recall, F1, specificity and NPV at chosen thresholds
 | Profile | Out-of-fold AP, 9,990 training patients | Validation AP, 3,330 patients (scored once) | Validation calibration slope |
 |---|---:|---:|---:|
 | `xgboost_primary` | 0.560 [0.536, 0.584] | 0.572 | 1.065 |
-| `xgboost_tier1_sensitivity` | 0.540 [0.516, 0.564] | 0.545 | 1.107 |
+| `xgboost_tier1_sensitivity` | 0.540 [0.516, 0.564] | 0.544 | 1.107 |
 
 - **Against MAFNet.** MAFNet-T+S minus XGBoost on the primary profile was
   −0.0004 AP (paired 95% interval −0.014 to 0.014). That missed the
@@ -97,7 +97,7 @@ calibration, and precision, recall, F1, specificity and NPV at chosen thresholds
 **External performance: not measured.** Both frozen XGBoost bundles completed
 an outcome-free inference rehearsal on the eICU demo, but external performance
 remains unmeasured pending credentialed eICU-CRD v2.0 access and verified
-exclusion of demo patients. See the [eICU handoff](docs/eicu_external_v2.md).
+exclusion of demo patients. See the [eICU handoff](docs/reports/external_validation_status.md).
 
 ### Historical MIMIC-only models (exploratory test split)
 
@@ -110,22 +110,22 @@ Test set, 3,331 patients, 606 deaths:
 | LightGBM on the original measurement channels | 0.4981 | 0.8021 | 0.1202 | 0.88 |
 | MAFNet-T+S (validation-selected checkpoint) | 0.4738 | 0.7803 | 0.1233 | 0.96 |
 
-The bedside ensemble improves on the LightGBM baseline by 0.146 AP (95% CI 0.120
+The bedside ensemble improves on the LightGBM baseline by 0.146 AP (95% CI 0.119
 to 0.175). The trajectory hybrid's further gain of 0.0057 AP (−0.0031 to 0.0154)
 is not significant. Both ensembles are well calibrated, with an expected
 calibration error of about 0.02, but slightly under-predict overall: 16.8% mean
 predicted risk against 18.2% observed for the trajectory hybrid. Details are in
-the [bedside report](docs/bedside_benchmark.md#calibration).
+the [bedside report](docs/reports/bedside_benchmark.md#calibration).
 
 On the 3,330 validation patients, the medication model scored 0.6640 AP and
 0.8636 AUROC, against 0.6572 and 0.8617 for the trajectory hybrid. The AP gain is
 0.0068 (95% CI 0.0020 to 0.0118); the AUROC interval includes zero. The
 validation set was also used for early stopping, so the model still needs to be
 tested on new patients. Details are in the
-[medication report](docs/medication_experiment.md).
+[medication report](docs/reports/medication_experiment.md).
 
 The corrected MAFNet benchmark, averaged over three seeds, is in
-[results_summary.md](docs/results_summary.md).
+the [corrected benchmark](docs/reports/corrected_benchmark.md).
 
 ## Limitations
 
@@ -136,9 +136,9 @@ The corrected MAFNet benchmark, averaged over three seeds, is in
   On the eICU demo, GCS and RASS were charted far less often than in MIMIC
   (GCS in about 40% of stays against 88–89%), so external inputs will be
   sparser.
-- Calibration was only measured on this cohort's test set. Predicted risks will
+- Calibration was only measured on MIMIC-IV patients from this extract. Predicted risks will
   drift in a new population, and no clinical decision threshold has been set.
-- Subgroup results ([subgroup analysis](docs/subgroup_analysis.md)): AUROC is
+- Subgroup results ([subgroup analysis](docs/reports/subgroup_analysis.md)): AUROC is
   0.81 to 0.89 across age groups, sexes and first ICU units, and calibration is
   close in most groups. A single risk threshold flags a much smaller share of
   deaths in low-mortality groups (67% under age 50 and 46% in the CVICU, against

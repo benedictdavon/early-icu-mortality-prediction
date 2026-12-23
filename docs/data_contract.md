@@ -65,7 +65,8 @@ code, synthetic test data and aggregate results:
   row-level predictions and model files stay local (`data/` and `results/` are
   ignored by git).
 - Notebooks are committed without outputs.
-- Published tables and figures never report a group of fewer than 10 patients.
+- Published tables and figures never report a count of 1–9 patients, or enough
+  other numbers to work one out by subtraction.
 
 `tools/git-hooks/pre-push` enforces the first two rules. It blocks a push that
 adds data or model files or a notebook with saved outputs. Install it once per

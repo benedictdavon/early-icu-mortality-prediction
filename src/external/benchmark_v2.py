@@ -1,4 +1,4 @@
-"""MIMIC-only benchmark under shared-input spec v2 (protocol: docs/mimic_benchmark_v2_protocol.md).
+"""MIMIC-only benchmark under shared-input spec v2 (protocol: docs/shared_input_benchmark_protocol.md).
 
 Three recipes read the same eligible-event table through the spec's builders:
 

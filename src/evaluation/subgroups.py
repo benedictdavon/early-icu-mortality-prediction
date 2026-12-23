@@ -260,10 +260,7 @@ def _point_metrics(y, p, threshold, comparator=None) -> dict:
         "specificity": float((~flagged[y == 0]).mean()),
         "ppv": float(y[flagged].mean()) if flagged.any() else float("nan"),
         "alert_rate": float(flagged.mean()),
-        "smallest_screening_cell": int(min(
-            (flagged & (y == 1)).sum(), (~flagged & (y == 1)).sum(),
-            (flagged & (y == 0)).sum(), (~flagged & (y == 0)).sum(),
-        )),
+        "smallest_screening_cell": int(_screening_cells(y, p, threshold).min()),
     }
     if comparator is not None:
         out["auc_roc_vs_comparator"] = out["auc_roc"] - float(roc_auc_score(y, comparator))
@@ -324,6 +321,61 @@ def publishable_reliability_curve(
     ]
 
 
+def _screening_cells(y, p, threshold) -> np.ndarray:
+    flagged = p >= threshold
+    return np.array([(flagged & (y == 1)).sum(), (~flagged & (y == 1)).sum(),
+                     (flagged & (y == 0)).sum(), (~flagged & (y == 0)).sum()])
+
+
+def _withhold_screening(row: dict, note: str) -> None:
+    for name in SCREENING_METRICS:
+        row[name] = None
+        row.pop(f"{name}_ci", None)
+    row["note"] = note
+
+
+def _suppress_recoverable_counts(rows, masks, y, p, threshold, min_size) -> None:
+    """Withhold extra groups when hidden counts could be recovered by subtraction.
+
+    The levels of a variable add up to the whole split, so subtracting the
+    published groups from the total gives the combined counts of the hidden ones.
+    While such a combined count is below ``min_size``, the smallest group still
+    published is hidden too. Stays without a label count as hidden.
+    """
+    everyone = np.ones(len(y), dtype=bool)
+    for variable in {row["variable"] for row in rows} - {"Overall"}:
+        members = [i for i, row in enumerate(rows) if row["variable"] == variable]
+
+        def hidden(shown):
+            return everyone & ~np.logical_or.reduce([masks[i] for i in shown] or [~everyone])
+
+        def recoverable(shown, counts):
+            left = hidden(shown)
+            return left.any() and counts(y[left], p[left]).min() < min_size
+
+        def class_counts(y_left, _):
+            return np.array([(y_left == 1).sum(), (y_left == 0).sum()])
+
+        def cells(y_left, p_left):
+            return _screening_cells(y_left, p_left, threshold)
+
+        shown = [i for i in members if rows[i]["estimable"]]
+        while shown and recoverable(shown, class_counts):
+            smallest = min(shown, key=lambda i: rows[i]["n"])
+            shown.remove(smallest)
+            rows[smallest] = {
+                **{key: rows[smallest][key] for key in ("variable", "group", "n")},
+                "deaths": None, "estimable": False,
+                "note": "withheld so that a smaller group's counts cannot be recovered; metrics not reported",
+            }
+        shown = [i for i in shown if rows[i]["sensitivity"] is not None]
+        while shown and recoverable(shown, cells):
+            smallest = min(shown, key=lambda i: rows[i]["n"])
+            shown.remove(smallest)
+            _withhold_screening(rows[smallest], "withheld so that another group's screening counts "
+                                                "cannot be recovered; screening metrics not reported")
+
+
 CI_METRICS = [
     "auc_roc", "average_precision", "observed_to_expected", "calibration_slope", "sensitivity",
     "auc_roc_vs_comparator", "average_precision_vs_comparator",
@@ -349,7 +401,8 @@ def subgroup_table(
     resamples drawn within the group. A group of fewer than ``min_size``
     patients is left out entirely. A group with fewer than ``min_size`` deaths
     or survivors reports only its size, because its death count and any metric
-    would describe too few patients. ``comparator`` gives paired differences
+    would describe too few patients. More groups are withheld if a hidden count
+    could be recovered by subtracting published groups from the total. ``comparator`` gives paired differences
     (this model minus the comparator) on the same resamples.
     """
     y_all = np.asarray(y_true, dtype=int)
@@ -363,11 +416,12 @@ def subgroup_table(
             selections.append((variable, str(level), (labels == level).to_numpy()))
 
     rng = np.random.default_rng(seed)
-    rows = []
+    rows, masks = [], []
     for variable, level, mask in selections:
         n = int(mask.sum())
         if n < min_size:
             continue
+        masks.append(mask)
         y, p = y_all[mask], p_all[mask]
         c = None if c_all is None else c_all[mask]
         deaths = int(y.sum())
@@ -392,14 +446,12 @@ def subgroup_table(
         # Sensitivity, specificity and PPV imply the four screening counts, so
         # they are withheld when any of those counts is below ``min_size``.
         if row.pop("smallest_screening_cell") < min_size:
-            for name in SCREENING_METRICS:
-                row[name] = None
-                row.pop(f"{name}_ci", None)
-            row["note"] = f"screening counts below {min_size}; screening metrics not reported"
+            _withhold_screening(row, f"screening counts below {min_size}; screening metrics not reported")
         curve = publishable_reliability_curve(y, p, min_size=min_size, min_bin_size=reliability_bin_size)
         if curve:
             row["reliability_curve"] = curve
         rows.append(row)
+    _suppress_recoverable_counts(rows, masks, y_all, p_all, threshold, min_size)
     return rows
 
 

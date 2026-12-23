@@ -3,7 +3,7 @@
 Written and hashed on 2026-11-29, before any model in this benchmark was fitted
 or scored. The runner records this file's SHA-256 (LF-normalized) in every result
 file and refuses to run if the file changes. Results are reported in
-[`mimic_benchmark_v2.md`](mimic_benchmark_v2.md).
+[`shared_input_benchmark.md`](reports/shared_input_benchmark.md).
 
 ## Inputs
 

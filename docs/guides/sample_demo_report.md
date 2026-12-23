@@ -4,7 +4,7 @@
 > by `tools/make_synthetic_mimic.py` from a fixed seed. The scores show that the
 > pipeline runs and writes its report. They say nothing about how any model
 > performs on real ICU patients. Real results are in the
-> [README](../README.md) and the reports it links to.
+> [README](../../README.md) and the reports it links to.
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@
 | Commit | `fe260b5` on `main` |
 | Environment | `ubuntu-latest`, Python 3.11, CPU torch 2.15.0, `requirements-demo.txt` |
 | Commands | `python tools/make_synthetic_mimic.py --out data/demo`, then `python -m pipeline run --profile demo --run-dir results/demo_run` |
-| Profile | [`configs/pipeline/demo.yaml`](../configs/pipeline/demo.yaml): 400 synthetic subjects, 2 seeds, 2 training epochs, 50 paired bootstrap resamples |
+| Profile | [`configs/pipeline/demo.yaml`](../../configs/pipeline/demo.yaml): 400 synthetic subjects, 2 seeds, 2 training epochs, 50 paired bootstrap resamples |
 | Source file | `results/demo_run/corrected_benchmark/benchmark_report.md` from the run's `demo-report-and-logs` artifact |
 
 How to read it:

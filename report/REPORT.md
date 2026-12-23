@@ -18,14 +18,14 @@ All model selection used validation data, each selected model was scored once on
 the test split, and comparisons use paired bootstrap intervals over patients.
 
 **Results.** The audit found eight defects that inflated the original score.
-Fixing them lowered test average precision (AP) from 0.63 to 0.48. On the
-corrected cohort, adding structured bedside assessments raised test AP to 0.644
-and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.120 to 0.175). A
+Fixing them lowered LightGBM's test average precision (AP) from 0.63 to 0.48. On the
+corrected cohort, an ensemble with structured bedside assessments, admission context and extra
+labs reached test AP 0.644 and AUROC 0.861 (gain over the baseline +0.146 AP, 95% CI 0.119 to 0.175). A
 follow-up ensemble reached AP 0.650 and AUROC 0.863, but that further gain is
 within the bootstrap noise. The ensembles are well calibrated (Brier 0.0995,
 calibration slope 1.03), and discrimination holds across age groups, sexes and
 first ICU units (AUROC 0.81 to 0.89). Rerunning the published code reproduced
-every reported number exactly.
+the corrected, bedside, trajectory and medication results exactly.
 
 **Conclusion.** Adding clinical inputs improved the models far more than changing
 the model type. Neurologic assessments charted in the first hours contributed the
@@ -57,10 +57,14 @@ recoded and dates shifted by the teaching assistants.
 | ICU stays | 21,347 |
 | Excluded: repeat ICU stays | 4,031 |
 | First ICU stay per patient | 17,316 |
-| Excluded: no charted records | fewer than 10 |
-| Excluded: left the ICU before hour six | 512 |
+| Excluded: no charted records, or left the ICU before hour six | 517 |
 | Excluded: died before hour six | 148 |
 | **Final cohort** | **16,651** |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/cohort_flow_dark.png">
+  <img alt="Cohort selection: 21,347 ICU stays, 17,316 first stays, 16,651 eligible at hour six, split 9,990 / 3,330 / 3,331" src="../figures/cohort_flow_light.png">
+</picture>
 
 - Prediction time: ICU admission plus six hours.
 - Eligibility: the first ICU stay per patient, chosen before any other
@@ -96,7 +100,7 @@ inputs.
   through a patient-specific gate. It is pretrained on masked-value
   reconstruction and next-bin measurement forecasting, then fine-tuned with
   weighted cross-entropy and Platt-calibrated on validation logits. Details:
-  [mafnet.md](../docs/mafnet.md).
+  [MAFNet](../docs/methods/mafnet.md).
 - Residual MLP: quantile-based numerical encoding, missingness indicators and
   two residual blocks.
 - Bedside ensemble: 25% LightGBM, 25% XGBoost, 35% residual MLP and 15%
@@ -112,7 +116,7 @@ frozen in a hashed record before the test split is scored once. Average precisio
 is the primary metric, with AUROC, Brier score and calibration alongside.
 Randomly initialized models are run with three seeds, and model comparisons use
 1,000 paired patient bootstrap resamples. Details:
-[evaluation protocol](../docs/evaluation_protocol.md).
+[evaluation protocol](../docs/methods/evaluation_protocol.md).
 
 ## 6. Results
 
@@ -121,15 +125,15 @@ Randomly initialized models are run with three seeds, and model comparisons use
 The original pipeline let outcome information into the six-hour window. Patients
 who died before hour six stayed in the cohort, deaths in later admissions were
 labelled as deaths in the index stay, and the feature selector saw the test
-labels. The [leakage audit](../docs/leakage_audit.md) describes these and five
+labels. The [leakage audit](../docs/reports/leakage_audit.md) describes these and five
 other defects.
 
 | | Before | After |
 |---|---:|---:|
 | Cohort | 16,922 | 16,651 |
 | Mortality | 20.9% | 18.2% |
-| Best tabular test AP | 0.629 | 0.483 |
-| Best tabular test AUROC | 0.848 | 0.788 |
+| LightGBM test AP | 0.629 | 0.483 |
+| LightGBM test AUROC | 0.848 | 0.788 |
 
 ### 6.2 Corrected benchmark
 
@@ -146,12 +150,12 @@ the same (test set, mean of three seeds):
 The six-hour time series adds 0.22 AP over static features (95% CI 0.18 to 0.26).
 The aggregate summaries do not improve MAFNet, and the expanded feature set does
 not improve XGBoost. The full tables are in
-[results_summary.md](../docs/results_summary.md).
+the [corrected benchmark](../docs/reports/corrected_benchmark.md).
 
 ### 6.3 Bedside and trajectory models
 
-On validation, adding structured exams and bedside measurements raised
-LightGBM's AP from 0.527 to 0.643, and shuffling the neurologic inputs alone
+On validation, adding admission context, bedside measurements and structured exams raised
+LightGBM's AP from 0.526 to 0.643, and shuffling the neurologic inputs alone
 lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
 
 | Model | AP | AUROC |
@@ -161,10 +165,15 @@ lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
 | LightGBM on the original six-hour channels | 0.498 | 0.802 |
 | MAFNet-T+S checkpoint | 0.474 | 0.780 |
 
-The bedside ensemble improves on the baseline by 0.146 AP (95% CI 0.120 to 0.175)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/roc_pr_dark.png">
+  <img alt="ROC and precision-recall curves on 3,331 test patients for the trajectory hybrid, bedside ensemble, LightGBM baseline and MAFNet-T+S" src="../figures/roc_pr_light.png">
+</picture>
+
+The bedside ensemble improves on the baseline by 0.146 AP (95% CI 0.119 to 0.175)
 and 0.059 AUROC (0.048 to 0.072). The trajectory hybrid's further gain of 0.006
 AP (−0.003 to 0.015) is not significant. Details are in
-[bedside_benchmark.md](../docs/bedside_benchmark.md).
+the [bedside and trajectory report](../docs/reports/bedside_benchmark.md).
 
 ### 6.4 Calibration
 
@@ -176,6 +185,11 @@ AP (−0.003 to 0.015) is not significant. Details are in
 Predicting the base rate for everyone gives a Brier score of 0.149. Both
 ensembles have slopes near 1 and an expected calibration error of about 0.02.
 They slightly under-predict overall, most in the 20–30% predicted-risk band.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/calibration_dark.png">
+  <img alt="Calibration curves on the test set: observed mortality against mean predicted risk in ten equal-count bins of 333 patients" src="../figures/calibration_light.png">
+</picture>
 
 ### 6.5 Subgroups
 
@@ -199,18 +213,19 @@ not reported. Trajectory-hybrid results:
 | TSICU | 424 | 18.2% | 0.810 (0.747–0.870) | 1.01 | 0.78 |
 | CVICU | 592 | 5.9% | 0.880 (0.821–0.937) | 1.18 | 0.46 |
 | CCU | 358 | 19.0% | 0.894 (0.857–0.928) | 0.95 | withheld |
-| Neuro SICU | 107 | 34.6% | 0.835 (0.744–0.918) | 1.12 | withheld |
 
-Discrimination is similar across groups. It is lowest in patients 80 and over
-and in the MICU, partly because age and unit already explain some of the risk
+Discrimination is similar across groups. The lowest AUROC is in the TSICU (0.81),
+with a wide interval. Patients 80 and over and the MICU are the two groups whose
+intervals sit below the overall value, partly because age and unit already explain some of the risk
 those groups share. Calibration is close to the overall mild under-prediction
 in most groups, and the CCU predictions are too compressed (slope 1.27). The
 clearest gap is at the threshold: one cut-off flags 90% of deaths in the oldest
 group but 67% in patients under 50 and 46% in the CVICU, where mortality is
-5.9%. The trajectory hybrid's small gain over the bedside ensemble is spread
-evenly across groups. The pooled Neuro intermediate and stepdown units (125
-patients) had too few deaths to evaluate. Details:
-[subgroup_analysis.md](../docs/subgroup_analysis.md).
+5.9%. The trajectory hybrid's difference from the bedside ensemble is small in every
+group. The Neuro SICU (107 patients) and the
+pooled Neuro intermediate and stepdown units (125 patients) are not reported, to
+keep a small count from being recoverable. Details:
+the [subgroup analysis](../docs/reports/subgroup_analysis.md).
 
 ### 6.6 Medication orders
 
@@ -218,7 +233,7 @@ Adding verified medication orders to the trajectory hybrid raised validation AP
 from 0.657 to 0.664 (a gain of 0.007, 95% CI 0.002 to 0.012). Two other ideas
 could not be tested: no source in the extract records an admission reason that
 was available by hour six, and every eligible patient was already in the cohort.
-Details are in [medication_experiment.md](../docs/medication_experiment.md).
+Details are in the [medication report](../docs/reports/medication_experiment.md).
 
 ## 7. Discussion
 
@@ -251,18 +266,19 @@ test admission reason once a source with reliable timestamps is available.
 
 Since this report was written, the eICU route has moved forward. Many of the
 bedside inputs above cannot be rebuilt faithfully in eICU. A
-[shared-input benchmark](../docs/mimic_benchmark_v2.md) therefore compared
+[shared-input benchmark](../docs/reports/shared_input_benchmark.md) therefore compared
 logistic regression, XGBoost and MAFNet on inputs available in both databases
 and carried XGBoost forward. Both frozen XGBoost bundles completed an
 outcome-free inference rehearsal on the eICU demo, but external performance
 remains unmeasured pending credentialed eICU-CRD v2.0 access and verified
-exclusion of demo patients ([eICU handoff](../docs/eicu_external_v2.md)).
+exclusion of demo patients ([eICU handoff](../docs/reports/external_validation_status.md)).
 
 ## 8. Reproducibility
 
 The whole pipeline runs from one command, and a synthetic demo runs it on a CPU in
-CI. Every number in this report was regenerated exactly from the published code
-([reproducibility record](../docs/reproducibility.md)). Setup and commands are in
+CI. The corrected, bedside, trajectory and medication results were regenerated
+exactly from the published code
+([reproducibility record](../docs/reports/reproducibility.md)). Setup and commands are in
 the [README](../README.md).
 
 ## Acknowledgments
@@ -275,7 +291,7 @@ are my own.
 
 ## References
 
-Method references are listed in [docs/references.md](../docs/references.md).
+Method references are in the [reference list](../docs/methods/references.md).
 Related work consulted for the course project:
 
 - Singh A, Nadkarni G, Gottesman O, Ellis SB, Bottinger EP, Guttag JV. Incorporating temporal EHR data in predictive models for risk stratification of renal function deterioration. *J Biomed Inform*. 2015;53:220–228. https://doi.org/10.1016/j.jbi.2014.11.005

@@ -1,6 +1,6 @@
 # MAFNet branch features
 
-MAFNet receives two tabular branches next to the temporal tensor: a **static** branch for pre-ICU demographics and prior history, and an **aggregate** branch for documented six-hour summaries. Both are resolved by one function, `resolve_branch_features` in [`src/data/branch_features.py`](../src/data/branch_features.py). The benchmark variants `MAFNet-S` (static only), `MAFNet-T+S` and `MAFNet-Full` in [`run_corrected_benchmark.py`](../src/experiments/run_corrected_benchmark.py), and the ablations in [`run_mafnet_ablations.py`](../src/experiments/run_mafnet_ablations.py), all reach that function through `BranchFeaturePreprocessor`, so they share one static definition.
+MAFNet receives two tabular branches next to the temporal tensor: a **static** branch for pre-ICU demographics and prior history, and an **aggregate** branch for documented six-hour summaries. Both are resolved by one function, `resolve_branch_features` in [`src/data/branch_features.py`](../../src/data/branch_features.py). The benchmark variants `MAFNet-S` (static only), `MAFNet-T+S` and `MAFNet-Full` in [`run_corrected_benchmark.py`](../../src/experiments/run_corrected_benchmark.py), and the ablations in [`run_mafnet_ablations.py`](../../src/experiments/run_mafnet_ablations.py), all reach that function through `BranchFeaturePreprocessor`, so they share one static definition.
 
 A column enters the aggregate branch only if it passes the allowlist below. Timestamps are never one-hot encoded or passed through. In run `corrected_001`, MAFNet-Full had `static_dim = 34` and `aggregate_dim = 1,722`.
 
@@ -21,12 +21,12 @@ Every non-static column is an aggregate input only if it passes all of these:
 3. It is not a timestamp (see the rules below).
 4. It has no leakage term (`mortality`, `death`, `outtime`, `duration_hours`, and the other terms in `schema.py`).
 5. It is numeric or boolean. Strings are never one-hot encoded on the aggregate side.
-6. Its registry entry (`FEATURE_PROVENANCE_REGISTRY` in [`provenance.py`](../src/features/provenance.py), first match) is `allowed_for_model = True` with `leakage_risk = low`.
+6. Its registry entry (`FEATURE_PROVENANCE_REGISTRY` in [`provenance.py`](../../src/features/provenance.py), first match) is `allowed_for_model = True` with `leakage_risk = low`.
 7. That entry's window ends at `6h` and its feature group is one of: `vital`, `lab`, `missingness`, `time_window`, `trajectory`, `instability`, `measurement_process`, `fluid_balance`, `derived_clinical`, `organ_dysfunction`, `interaction`.
 
 Demographic and diagnosis groups describe pre-ICU history. They are static only. A feature that is registry-allowed but outside these groups is rejected as `not_six_hour_summary`.
 
-Every allowlisted family is documented in [`feature_dictionary.csv`](feature_dictionary.csv).
+Every allowlisted family is documented in [`feature_dictionary.csv`](../feature_dictionary.csv).
 
 ## Timestamp rule
 

@@ -10,7 +10,7 @@ refuses to score if either one changes.
 
 How well do the two frozen MIMIC-trained models rank eICU patients by six-hour
 mortality risk, and how well do they estimate absolute risk? The modeling decision
-is closed ([`mimic_benchmark_v2.md`](mimic_benchmark_v2.md)):
+is closed ([`shared_input_benchmark.md`](reports/shared_input_benchmark.md)):
 
 | Bundle | Role | Inputs |
 |---|---|---|

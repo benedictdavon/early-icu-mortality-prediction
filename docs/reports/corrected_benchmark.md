@@ -3,8 +3,8 @@
 This is the first benchmark run after the [leakage audit](leakage_audit.md). It
 compares MAFNet variants with LightGBM and a tabular model suite on the corrected
 cohort, using the original six-hour features. The bedside, trajectory and
-medication experiments build on it; see [bedside_benchmark.md](bedside_benchmark.md) and
-[medication_experiment.md](medication_experiment.md).
+medication experiments build on it; see the [bedside and trajectory report](bedside_benchmark.md) and
+the [medication report](medication_experiment.md).
 
 These results are exploratory: every patient in the cohort was in a test split
 during earlier development, so there is no independent holdout.
@@ -25,8 +25,7 @@ during earlier development, so there is no independent holdout.
 |---|---:|
 | ICU stays | 21,347 |
 | Excluded: repeat ICU stays | 4,031 |
-| Excluded: no charted records | fewer than 10 |
-| Excluded: left the ICU before hour six | 512 |
+| Excluded: no charted records, or left the ICU before hour six | 517 |
 | Excluded: died before hour six | 148 |
 | Final cohort | 16,651 |
 
@@ -78,9 +77,11 @@ equal.
 
 ## Expanded features
 
+XGBoost on each feature set, with 150 features selected on training rows:
+
 | Feature set | AUROC | AP | Brier | Precision | Recall | Specificity | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline (468 columns) | 0.7870 | 0.4673 | 0.1452 | 0.4018 | 0.5842 | 0.8066 | 0.4761 |
+| Baseline (468 columns) | 0.7870 | 0.4673 | 0.1451 | 0.4018 | 0.5842 | 0.8066 | 0.4761 |
 | Expanded (1,774 columns) | 0.7874 | 0.4590 | 0.1445 | 0.3880 | 0.6172 | 0.7835 | 0.4764 |
 
 The expanded set (hourly bins, trajectories, instability and
@@ -93,4 +94,4 @@ added new clinical inputs instead of more summaries of the same measurements.
   AUROC of about 0.79 and an AP of about 0.48, at 18% prevalence.
 - The six-hour time series adds 0.22 AP over static features alone.
 - No model clearly outperforms the others at this stage. The later improvement
-  came from adding bedside inputs; see [bedside_benchmark.md](bedside_benchmark.md).
+  came from adding bedside inputs; see the [bedside and trajectory report](bedside_benchmark.md).

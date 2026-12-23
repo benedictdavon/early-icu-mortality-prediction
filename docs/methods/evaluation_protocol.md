@@ -1,6 +1,9 @@
 # Evaluation protocol
 
-Every result in this repository uses the protocol below. The prediction is made
+This protocol covers the corrected, bedside, trajectory and medication experiments.
+The [shared-input benchmark](../reports/shared_input_benchmark.md) uses the same cohort
+and split, but it compares models out-of-fold on the training patients under its
+[own protocol](../shared_input_benchmark_protocol.md). The prediction is made
 six hours after ICU admission, and the outcome is death during the same hospital
 admission.
 
@@ -57,7 +60,7 @@ that file exists, and test scores are never used to make a choice.
 
 Every patient in the current extract was in a test split during earlier
 development, so all results are labelled exploratory. The
-[medication experiment](medication_experiment.md#evaluating-on-new-patients)
+[medication experiment](../reports/medication_experiment.md#evaluating-on-new-patients)
 describes how a saved model can be evaluated on new patients.
 
 ## Reporting

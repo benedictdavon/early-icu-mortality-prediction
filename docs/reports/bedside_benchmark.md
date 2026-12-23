@@ -1,15 +1,15 @@
 # Bedside and trajectory models
 
-Adding structured bedside assessments to the six-hour features raised test
-average precision (AP) from 0.50 to 0.64, with neurologic findings contributing
-the most. A follow-up with more detailed assessments reached 0.65, but the
+An ensemble with structured bedside assessments, admission context and extra labs
+reached a test average precision (AP) of 0.64, against 0.50 for LightGBM on the
+original six-hour features. Neurologic findings contributed the most. A follow-up with more detailed assessments reached 0.65, but the
 additional gain is not statistically significant.
 
 ## Setup
 
 - Cohort: the corrected cohort of 16,651 first ICU stays, alive and still in
   the ICU at hour six, with the same 9,990 / 3,330 / 3,331 patient split as the
-  [corrected benchmark](results_summary.md).
+  [corrected benchmark](corrected_benchmark.md).
 - Outcome: death during the index hospital admission. AP is computed for
   that class.
 - Selection: every choice of inputs, model and blend weights was made on
@@ -65,7 +65,7 @@ each group adds.
 The residual MLP encodes each number against training-set quantile intervals,
 adds missingness indicators and passes the result through two residual blocks
 (the piecewise-linear encoding of
-[Gorishniy et al., 2022](references.md#tabular-models)). It scored below the
+[Gorishniy et al., 2022](../methods/references.md#tabular-models)). It scored below the
 boosted trees on its own but improved the blend.
 
 The selected bedside ensemble averages probabilities with fixed weights:
@@ -112,10 +112,14 @@ bootstrap resamples; each patient has one stay.
 | LightGBM on the original six-hour channels | 0.4981 | 0.8021 |
 | MAFNet-T+S checkpoint | 0.4738 | 0.7803 |
 
+This LightGBM baseline averages the predictions of three seeds on the six-hour
+channels plus four static features. It is a different setup from the LightGBM in the
+[corrected benchmark](corrected_benchmark.md), which scored 0.4829.
+
 | Comparison | AP difference (95% CI) | AUROC difference (95% CI) |
 |---|---|---|
-| Bedside ensemble − LightGBM baseline | +0.146 (0.120 to 0.175) | +0.059 (0.048 to 0.072) |
-| Bedside ensemble − MAFNet-T+S | +0.171 (0.139 to 0.204) | +0.081 (0.068 to 0.096) |
+| Bedside ensemble − LightGBM baseline | +0.146 (0.119 to 0.175) | +0.059 (0.048 to 0.072) |
+| Bedside ensemble − MAFNet-T+S | +0.171 (0.139 to 0.204) | +0.081 (0.067 to 0.095) |
 | Trajectory hybrid − bedside ensemble | +0.006 (−0.003 to 0.015) | +0.002 (−0.002 to 0.005) |
 
 The improvement from bedside inputs is large and its interval is well above
@@ -141,7 +145,7 @@ The blends were not recalibrated after averaging.
 
 The slope comes from a logistic regression of the outcome on the logit of the
 predicted risk. Expected calibration error uses ten fixed-width bins. The
-reliability curve in the README uses ten equal-count bins of 333 patients.
+reliability curve in the [full report](../../report/REPORT.md#64-calibration) uses ten equal-count bins of 333 patients.
 
 ## Limits
 

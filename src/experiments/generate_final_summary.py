@@ -37,7 +37,7 @@ ASSIGNMENT_TRACEABILITY = [
     (
         "Course task 3",
         "Preprocessing strategy explanation",
-        "src/preprocessing/train_only.py; docs/leakage_checklist.md",
+        "src/preprocessing/train_only.py; docs/methods/leakage_checklist.md",
     ),
     (
         "Course task 4",
