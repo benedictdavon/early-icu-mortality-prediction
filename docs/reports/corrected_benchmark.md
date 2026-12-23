@@ -25,8 +25,7 @@ during earlier development, so there is no independent holdout.
 |---|---:|
 | ICU stays | 21,347 |
 | Excluded: repeat ICU stays | 4,031 |
-| Excluded: no charted records | fewer than 10 |
-| Excluded: left the ICU before hour six | 512 |
+| Excluded: no charted records, or left the ICU before hour six | 517 |
 | Excluded: died before hour six | 148 |
 | Final cohort | 16,651 |
 

@@ -57,8 +57,7 @@ recoded and dates shifted by the teaching assistants.
 | ICU stays | 21,347 |
 | Excluded: repeat ICU stays | 4,031 |
 | First ICU stay per patient | 17,316 |
-| Excluded: no charted records | fewer than 10 |
-| Excluded: left the ICU before hour six | 512 |
+| Excluded: no charted records, or left the ICU before hour six | 517 |
 | Excluded: died before hour six | 148 |
 | **Final cohort** | **16,651** |
 
@@ -214,7 +213,6 @@ not reported. Trajectory-hybrid results:
 | TSICU | 424 | 18.2% | 0.810 (0.747–0.870) | 1.01 | 0.78 |
 | CVICU | 592 | 5.9% | 0.880 (0.821–0.937) | 1.18 | 0.46 |
 | CCU | 358 | 19.0% | 0.894 (0.857–0.928) | 0.95 | withheld |
-| Neuro SICU | 107 | 34.6% | 0.835 (0.744–0.918) | 1.12 | withheld |
 
 Discrimination is similar across groups. The lowest AUROC is in the TSICU (0.81),
 with a wide interval. Patients 80 and over and the MICU are the two groups whose
@@ -224,8 +222,9 @@ in most groups, and the CCU predictions are too compressed (slope 1.27). The
 clearest gap is at the threshold: one cut-off flags 90% of deaths in the oldest
 group but 67% in patients under 50 and 46% in the CVICU, where mortality is
 5.9%. The trajectory hybrid's difference from the bedside ensemble is small in every
-group. The pooled Neuro intermediate and stepdown units (125
-patients) had too few deaths to evaluate. Details:
+group. The Neuro SICU (107 patients) and the
+pooled Neuro intermediate and stepdown units (125 patients) are not reported, to
+keep a small count from being recoverable. Details:
 the [subgroup analysis](../docs/reports/subgroup_analysis.md).
 
 ### 6.6 Medication orders

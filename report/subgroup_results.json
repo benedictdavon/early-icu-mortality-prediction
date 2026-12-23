@@ -909,46 +909,9 @@
           "variable": "First ICU unit",
           "group": "Neuro SICU",
           "n": 107,
-          "deaths": 37,
-          "estimable": true,
-          "auc_roc": 0.8347490347490347,
-          "average_precision": 0.7634649274053005,
-          "brier_score": 0.1504399363457035,
-          "observed_mortality": 0.34579439252336447,
-          "mean_predicted_risk": 0.3078417408656051,
-          "observed_to_expected": 1.123286242960562,
-          "calibration_slope": 0.8187110190758886,
-          "sensitivity": null,
-          "specificity": null,
-          "ppv": null,
-          "alert_rate": null,
-          "auc_roc_vs_comparator": 0.011969111969111879,
-          "average_precision_vs_comparator": 0.005620607810251643,
-          "auc_roc_ci": [
-            0.7441447223095089,
-            0.9183370388487708
-          ],
-          "average_precision_ci": [
-            0.6236109285476835,
-            0.8806172397326302
-          ],
-          "observed_to_expected_ci": [
-            0.8907360030183685,
-            1.3711202145414445
-          ],
-          "calibration_slope_ci": [
-            0.5308072335487012,
-            1.341484152190341
-          ],
-          "auc_roc_vs_comparator_ci": [
-            -0.012743292743292736,
-            0.0379502477829942
-          ],
-          "average_precision_vs_comparator_ci": [
-            -0.034612692327945144,
-            0.04481526263381694
-          ],
-          "note": "screening counts below 10; screening metrics not reported"
+          "deaths": null,
+          "estimable": false,
+          "note": "withheld so that a smaller group's counts cannot be recovered; metrics not reported"
         },
         {
           "variable": "First ICU unit",
@@ -1715,36 +1678,9 @@
           "variable": "First ICU unit",
           "group": "Neuro SICU",
           "n": 107,
-          "deaths": 37,
-          "estimable": true,
-          "auc_roc": 0.8227799227799228,
-          "average_precision": 0.7578443195950488,
-          "brier_score": 0.15497243843430242,
-          "observed_mortality": 0.34579439252336447,
-          "mean_predicted_risk": 0.3028025204459695,
-          "observed_to_expected": 1.1419799016668561,
-          "calibration_slope": 0.8733564560754663,
-          "sensitivity": null,
-          "specificity": null,
-          "ppv": null,
-          "alert_rate": null,
-          "auc_roc_ci": [
-            0.7278281853281852,
-            0.911585102960103
-          ],
-          "average_precision_ci": [
-            0.6294229404434065,
-            0.8723346299869442
-          ],
-          "observed_to_expected_ci": [
-            0.8986637985384515,
-            1.396180166488556
-          ],
-          "calibration_slope_ci": [
-            0.5394752325762672,
-            1.5330679470408002
-          ],
-          "note": "screening counts below 10; screening metrics not reported"
+          "deaths": null,
+          "estimable": false,
+          "note": "withheld so that a smaller group's counts cannot be recovered; metrics not reported"
         },
         {
           "variable": "First ICU unit",

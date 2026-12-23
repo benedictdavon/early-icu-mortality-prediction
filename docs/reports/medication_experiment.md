@@ -21,8 +21,7 @@ flag.
 |---|---:|
 | ICU stays | 21,347 |
 | First ICU stay per patient | 17,316 |
-| Excluded: no charted records | fewer than 10 |
-| Excluded: left the ICU before hour six | 512 |
+| Excluded: no charted records, or left the ICU before hour six | 517 |
 | Excluded: died before hour six | 148 |
 | Eligible | 16,651 |
 | Eligible and not seen in earlier cohorts | 0 |

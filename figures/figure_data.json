@@ -1983,10 +1983,22 @@
     "patients_with_icu_stays": 17316,
     "excluded_repeat_icu_stays": 4031,
     "first_icu_stays": 17316,
-    "excluded_no_records": "<10",
-    "excluded_left_icu_before_prediction": 512,
-    "excluded_died_before_prediction": 148,
-    "final_cohort": 16651
+    "final_cohort": 16651,
+    "exclusions": [
+      {
+        "reasons": [
+          "excluded_no_records",
+          "excluded_left_icu_before_prediction"
+        ],
+        "count": 517
+      },
+      {
+        "reasons": [
+          "excluded_died_before_prediction"
+        ],
+        "count": 148
+      }
+    ]
   },
   "split_counts": {
     "train": 9990,
