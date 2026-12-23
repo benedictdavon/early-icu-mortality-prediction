@@ -186,7 +186,7 @@ suite passed 513 tests in about 2 minutes.
 
 | File | SHA-256 |
 |---|---|
-| `docs/external_validation_protocol.md` (LF) | `ef3db62742532cb2147340a6b6433b6017a2917364ce670e7637e857d295d13b` |
+| `docs/external_validation_protocol.md` (LF), as frozen | `ef3db62742532cb2147340a6b6433b6017a2917364ce670e7637e857d295d13b` |
 | `configs/external/eicu_external_v2.yaml` (LF) | `91e783896685f7676e181fc8aadb5180010c1a9250f377b7acdea8877793e1c9` |
 | `configs/external/eicu_shared_inputs_v2.yaml` (LF) | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` |
 | `src/external/eicu_external.py` (LF) | `be069e906c4a6932deb6416a102cd64574953bb60a352adf694da859d964d20a` |
@@ -202,10 +202,13 @@ and the v1 spec `6841dc36…`.
 Source revision: this phase ran on `fe260b5` plus the files above, which were then
 uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
 
-**Later path-only edits.** The documents were renamed in December 2026. `eicu_external.py`,
+**Later link and path edits.** The documents were renamed in December 2026. `eicu_external.py`,
 `tools/eicu_external_v2.py`, `benchmark_v2.py` and `tools/mimic_benchmark_v2.py` now point to
 the new names, so their hashes differ from the ones recorded here. Only document
-paths in comments, messages and the protocol location changed. The protocol, configs and bundles are byte-identical.
+paths in comments, messages, the protocol location and its pinned hash changed.
+In the protocol itself, only the link to the benchmark report changed. Its hash is now
+`cc8f5b515ad102adab433130d85e56f1dafeb42572876d04981647a8d38b275a`.
+The configs and bundles are byte-identical.
 
 Rebuilding the bundles would change their hashes and require a new protocol
 version.

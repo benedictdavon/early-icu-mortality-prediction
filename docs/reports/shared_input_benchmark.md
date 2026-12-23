@@ -306,7 +306,7 @@ synthetic tests in `tests/test_mimic_benchmark_v2.py`:
 |---|---|---|
 | `configs/external/eicu_shared_inputs_v2.yaml` | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` | yes |
 | `configs/external/mimic_lab_turnaround_v1.json` (reused) | `053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8` | yes |
-| `docs/shared_input_benchmark_protocol.md` | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes |
+| `docs/shared_input_benchmark_protocol.md`, as frozen | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes, at `89b50b6` under its old name |
 | `src/external/benchmark_v2.py` | `939a0db471a1ff5a5cb1aae58d52b2ff59ef7105a2659d10d333284b4818bfa7` | yes |
 | `tools/mimic_benchmark_v2.py` | `3c1518c990286d7b57f827ec7ade7de5aa8522a2addd8d6ab58c5daebbdd0b0b` | yes |
 | `tests/test_mimic_benchmark_v2.py` | `774406c7ebe89e12abee631156cd2f66ff5fef1070ca850675e0a14fe5faaf4e` | yes |
@@ -322,10 +322,13 @@ These v1 files are unchanged:
 Source revision: the run used `fe260b5` plus the files above, which were then
 uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
 
-**Later path-only edits.** The documents were renamed in December 2026. `benchmark_v2.py` and
+**Later link and path edits.** The documents were renamed in December 2026. `benchmark_v2.py` and
 `tools/mimic_benchmark_v2.py` now point to
 the new names, so their hashes differ from the ones recorded here. Only document
-paths in comments, messages and the protocol location changed. The protocol is byte-identical.
+paths in comments, messages, the protocol location and its pinned hash changed.
+In the protocol itself, only the link to this report changed. Its hash is now
+`ede856ddf45dba04c5ad3c0b6779e720d15936e466e4f04b9a65acc0f2286986`.
+Result files record the hash as frozen.
 
 ## Next blocker for an external score
 

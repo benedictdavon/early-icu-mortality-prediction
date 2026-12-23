@@ -41,9 +41,9 @@ New here? Read the [leakage audit](reports/leakage_audit.md), then the
 ## Frozen protocols
 
 Each protocol was hashed before any run it governs, and its tool refuses to run
-if the contents change. The files were later renamed without being edited, so
-their one link to `mimic_benchmark_v2.md` uses the old name of the
-[shared-input benchmark](reports/shared_input_benchmark.md).
+if the contents change. In December 2026 the files were renamed and one link in
+each was updated, so the hashes were re-pinned. The originals are in commit
+`89b50b6`, and the reports list both hashes.
 
 | Document | What it fixes |
 |---|---|

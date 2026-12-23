@@ -42,7 +42,8 @@ from external import shared_inputs as si  # noqa: E402
 
 SPEC = ROOT / "configs/external/eicu_shared_inputs_v2.yaml"
 PROTOCOL = ROOT / "docs/shared_input_benchmark_protocol.md"
-PROTOCOL_SHA256 = "9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509"
+# Re-pinned 2026-12-23 after a link-only edit. Hash at freezing: 9c3eb216…, in commit 89b50b6.
+PROTOCOL_SHA256 = "ede856ddf45dba04c5ad3c0b6779e720d15936e466e4f04b9a65acc0f2286986"
 OUT = ROOT / "results/mimic_benchmark_v2"
 CACHE = OUT / "cache"
 MODELS = ("logistic", "xgboost", "mafnet")
