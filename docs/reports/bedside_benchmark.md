@@ -1,8 +1,8 @@
 # Bedside and trajectory models
 
-Adding structured bedside assessments to the six-hour features raised test
-average precision (AP) from 0.50 to 0.64, with neurologic findings contributing
-the most. A follow-up with more detailed assessments reached 0.65, but the
+An ensemble with structured bedside assessments, admission context and extra labs
+reached a test average precision (AP) of 0.64, against 0.50 for LightGBM on the
+original six-hour features. Neurologic findings contributed the most. A follow-up with more detailed assessments reached 0.65, but the
 additional gain is not statistically significant.
 
 ## Setup

@@ -14,8 +14,8 @@ choose a model for external testing.
 
 - **Audit.** Fixing the eight defects lowered LightGBM's test average precision (AP)
   from 0.629 to 0.483. Each fix has a regression test.
-- **Improvement.** Adding structured bedside assessments raised test AP by 0.146
-  over a LightGBM baseline (95% CI 0.119 to 0.175).
+- **Improvement.** An ensemble with richer bedside inputs beat a LightGBM baseline by
+  0.146 test AP (95% CI 0.119 to 0.175).
 - **Decision.** XGBoost was chosen over my custom neural network, which missed the
   bar I had set before fitting.
 - **Engineering.** One command runs the pipeline. CI runs the test suite and a full
@@ -50,8 +50,9 @@ one defect.
 
 ## What improved the model
 
-Better inputs helped far more than a different model did. Test split, 3,331
-patients, 606 deaths:
+Better inputs helped far more than a different model did. With LightGBM held fixed,
+adding bedside assessments, admission context, labs and infusions raised validation AP
+from 0.526 to 0.643. Complete systems on the test split (3,331 patients, 606 deaths):
 
 | Model | AP | AUROC |
 |---|---:|---:|

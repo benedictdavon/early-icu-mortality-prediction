@@ -39,7 +39,7 @@ counts. Each fix then got a regression test built from the same synthetic case.
 
 The drop comes from all the fixes together; I did not measure each one
 separately. The corrected numbers are the baseline for everything that follows.
-Adding bedside assessments later raised test AP to 0.64 on the corrected cohort
+An ensemble with bedside inputs later reached test AP 0.64 on the corrected cohort
 (see the [bedside and trajectory report](bedside_benchmark.md)).
 
 ## Safeguards in place now

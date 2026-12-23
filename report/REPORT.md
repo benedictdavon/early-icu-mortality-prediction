@@ -19,8 +19,8 @@ the test split, and comparisons use paired bootstrap intervals over patients.
 
 **Results.** The audit found eight defects that inflated the original score.
 Fixing them lowered LightGBM's test average precision (AP) from 0.63 to 0.48. On the
-corrected cohort, adding structured bedside assessments raised test AP to 0.644
-and AUROC to 0.861 (gain over the baseline +0.146 AP, 95% CI 0.119 to 0.175). A
+corrected cohort, an ensemble with structured bedside assessments, admission context and extra
+labs reached test AP 0.644 and AUROC 0.861 (gain over the baseline +0.146 AP, 95% CI 0.119 to 0.175). A
 follow-up ensemble reached AP 0.650 and AUROC 0.863, but that further gain is
 within the bootstrap noise. The ensembles are well calibrated (Brier 0.0995,
 calibration slope 1.03), and discrimination holds across age groups, sexes and
@@ -155,7 +155,7 @@ the [corrected benchmark](../docs/reports/corrected_benchmark.md).
 
 ### 6.3 Bedside and trajectory models
 
-On validation, adding structured exams and bedside measurements raised
+On validation, adding admission context, bedside measurements and structured exams raised
 LightGBM's AP from 0.526 to 0.643, and shuffling the neurologic inputs alone
 lowered it by 0.249. Results on the 3,331 test patients (606 deaths):
 
