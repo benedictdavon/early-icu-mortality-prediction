@@ -57,7 +57,7 @@ that file exists, and test scores are never used to make a choice.
 
 Every patient in the current extract was in a test split during earlier
 development, so all results are labelled exploratory. The
-[medication experiment](medication_experiment.md#evaluating-on-new-patients)
+[medication experiment](../reports/medication_experiment.md#evaluating-on-new-patients)
 describes how a saved model can be evaluated on new patients.
 
 ## Reporting

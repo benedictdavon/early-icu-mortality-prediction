@@ -1,4 +1,6 @@
-# Shared-input specification v1 (MIMIC-IV → eICU)
+# Shared-input specification (MIMIC-IV → eICU)
+
+This document describes spec v1.
 
 This step sits between the feasibility check and model training. It freezes the cohort, label,
 input profiles and timing rules for a MAFNet / XGBoost / regularized logistic regression
@@ -14,9 +16,9 @@ as `<10`, and so does any figure from which such a count could be derived.
 | `primary` (Tier 1 + 24 Tier 2 labs) | **Blocked** | No defensible eICU availability estimate for **lactate**. The frozen pathway rule rejects a MIMIC median taken from a faster pathway than the eICU source. The only MIMIC lactate item with training data, 50813, is in the Blood Gas category (analyzer results; median 3 min). Items 53154 (chemistry) and 52442 have no training rows. The eICU `lactate` pathway is undocumented, and its revised entry lags the draw by a median 26 min on the demo. Under the frozen rule, eICU lactate is always excluded, while MIMIC training would use it. Unblocking needs one of two things: (a) evidence of the eICU lactate pathway, or a turnaround from a matching pathway; or (b) an owner decision recorded as a new spec version, for example v2 without lactate. The other 23 labs are resolved. |
 
 **Superseded for the primary profile.** The lactate block was resolved by option (b):
-spec v2 ([`eicu_shared_inputs_v2.yaml`](../configs/external/eicu_shared_inputs_v2.yaml))
+spec v2 ([`eicu_shared_inputs_v2.yaml`](../../configs/external/eicu_shared_inputs_v2.yaml))
 drops lactate from both sources and leaves every other rule unchanged. The models were then
-compared and frozen under v2 ([shared-input benchmark](mimic_benchmark_v2.md)). This report
+compared and frozen under v2 ([shared-input benchmark](../reports/shared_input_benchmark.md)). This report
 is kept as the v1 record.
 
 **External-test readiness (separate): not ready.** Two prerequisites remain: credentialed
@@ -58,7 +60,7 @@ agree, and there is one stay per subject. The training split has 9,990 stays.
 
 ## Profiles and channels
 
-[`configs/external/eicu_shared_inputs_v1.yaml`](../configs/external/eicu_shared_inputs_v1.yaml)
+[`configs/external/eicu_shared_inputs_v1.yaml`](../../configs/external/eicu_shared_inputs_v1.yaml)
 lists 47 inputs in a fixed order: 3 static, 20 Tier 1 and 24 Tier 2. For each input it records:
 
 - the unit or scale,
@@ -162,7 +164,7 @@ available. The second term only stops a result being used at its draw time where
 offset merely repeats the draw time.
 
 **Turnaround table.**
-[`configs/external/mimic_lab_turnaround_v1.json`](../configs/external/mimic_lab_turnaround_v1.json)
+[`configs/external/mimic_lab_turnaround_v1.json`](../../configs/external/mimic_lab_turnaround_v1.json)
 holds the median of `storetime − charttime` minutes for training-split index stays.
 
 - **Population:** draws in the first six ICU hours, with `hadm_id` either the index admission or
@@ -313,7 +315,7 @@ CRLF checkout will differ.
 | `tests/test_shared_inputs.py` | `235f3f154af4fb7046ca8b165cbbd273651fe3387eb01eecb713c2f8c5fd500c` | yes |
 | `tests/test_eicu_adapter.py` | `9f515de6f3948a8a45e65eb35c639027616e0eacd3ef1a0b57698686e9442c4e` | yes |
 | `src/external/__init__.py`, `tools/eicu_demo_feasibility.py`, `tools/eicu_importance_by_status.py` | — | yes |
-| `docs/eicu_shared_inputs_v1.md` (this report) | — | yes (`!docs/*.md`) |
+| `docs/methods/shared_input_spec.md` (this report) | — | yes |
 | `docs/eicu_feasibility/` (incl. `spec_v1/validation.json`) | — | no, local (`docs/*` ignored); regenerate with `tools/eicu_demo_feasibility.py` and the `validate` command above |
 | `data/eicu-crd-demo-2.0.1/`, MIMIC `data/` | — | no, local (`data/` ignored) |
 

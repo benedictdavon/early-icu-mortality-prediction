@@ -1,7 +1,7 @@
-# MIMIC-only benchmark under shared-input spec v2
+# Shared-input benchmark
 
-Run on 2026-11-29 under the protocol
-[`mimic_benchmark_v2_protocol.md`](mimic_benchmark_v2_protocol.md), which was hashed
+MIMIC-only comparison under shared-input spec v2, run on 2026-11-29. The
+[protocol](../shared_input_benchmark_protocol.md) was hashed
 before any model was fitted (`9c3eb216…`). Every figure here is an aggregate over at
 least 10 patients. Patient-level files stay in the gitignored `results/` directory.
 This is academic research, not a clinical tool.
@@ -24,7 +24,7 @@ This is academic research, not a clinical tool.
 
 ## Setup
 
-- **Spec:** [`configs/external/eicu_shared_inputs_v2.yaml`](../configs/external/eicu_shared_inputs_v2.yaml),
+- **Spec:** [`configs/external/eicu_shared_inputs_v2.yaml`](../../configs/external/eicu_shared_inputs_v2.yaml),
   `37e687a9…`. It is v1 with lactate removed from MIMIC and eICU alike (owner
   decision). MIMIC's only usable lactate item is a blood-gas analyzer result, and the
   eICU lactate pathway is unverified. All other rules, including the turnaround table
@@ -258,7 +258,7 @@ The probabilities were not saved and not compared with outcomes.
 ## Reproduce
 
 These commands need the credentialed MIMIC-IV extract under `data/` (see the
-[data contract](data_contract.md)). They write only to the gitignored
+[data contract](../data_contract.md)). They write only to the gitignored
 `results/mimic_benchmark_v2/`.
 
 ```bash
@@ -306,11 +306,11 @@ synthetic tests in `tests/test_mimic_benchmark_v2.py`:
 |---|---|---|
 | `configs/external/eicu_shared_inputs_v2.yaml` | `37e687a91a4dbbc53a610a53a73e426205b33cfe9b4d838d5584cb882a8c26b3` | yes |
 | `configs/external/mimic_lab_turnaround_v1.json` (reused) | `053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8` | yes |
-| `docs/mimic_benchmark_v2_protocol.md` | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes |
+| `docs/shared_input_benchmark_protocol.md` | `9c3eb216b6c02678496bf53f5177f83966cfd67a71dc89d4746fdfa53f728509` | yes |
 | `src/external/benchmark_v2.py` | `939a0db471a1ff5a5cb1aae58d52b2ff59ef7105a2659d10d333284b4818bfa7` | yes |
 | `tools/mimic_benchmark_v2.py` | `3c1518c990286d7b57f827ec7ade7de5aa8522a2addd8d6ab58c5daebbdd0b0b` | yes |
 | `tests/test_mimic_benchmark_v2.py` | `774406c7ebe89e12abee631156cd2f66ff5fef1070ca850675e0a14fe5faaf4e` | yes |
-| `docs/mimic_benchmark_v2.md` (this report) | — | yes |
+| `docs/reports/shared_input_benchmark.md` (this report) | — | yes |
 | `results/mimic_benchmark_v2/` (event cache, OOF probabilities, fold-1 models, bundles, JSON summaries, logs) | — | no, local and gitignored |
 
 These v1 files are unchanged:
@@ -321,6 +321,11 @@ These v1 files are unchanged:
 
 Source revision: the run used `fe260b5` plus the files above, which were then
 uncommitted. They were committed unchanged, with these hashes, in `89b50b6`.
+
+**Later path-only edits.** The documents were renamed in December 2026. `benchmark_v2.py` and
+`tools/mimic_benchmark_v2.py` now point to
+the new names, so their hashes differ from the ones recorded here. Only document
+paths in comments, messages and the protocol location changed. The protocol is byte-identical.
 
 ## Next blocker for an external score
 

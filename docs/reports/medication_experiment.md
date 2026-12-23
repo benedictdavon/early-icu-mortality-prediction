@@ -94,7 +94,7 @@ patients.
 
 All results above were reproduced exactly from commit `52d1982`
 ([record](reproducibility.md)). The commands need the bedside and trajectory
-outputs from [bedside_benchmark.md](bedside_benchmark.md#reproduce) and the
+outputs from the [bedside and trajectory report](bedside_benchmark.md#reproduce) and the
 corrected benchmark run.
 
 ```powershell

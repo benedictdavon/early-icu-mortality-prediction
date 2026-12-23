@@ -3,7 +3,7 @@
 The static list and the six-hour aggregate allowlist are defined here once. The
 static-only, temporal + static, and full MAFNet configurations all resolve their
 branch inputs through `resolve_branch_features`, so the static inputs cannot
-differ between them. See docs/mafnet_branch_features.md for the rules.
+differ between them. See docs/methods/mafnet_branch_features.md for the rules.
 """
 
 from __future__ import annotations

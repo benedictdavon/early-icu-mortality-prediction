@@ -4,7 +4,7 @@
 #   docker build -t icu-demo .
 #   docker run --rm -v "$PWD/results:/app/results" icu-demo
 #
-# The report lands on the host in results/demo_run (see docs/demo.md).
+# The report lands on the host in results/demo_run (see docs/guides/demo.md).
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

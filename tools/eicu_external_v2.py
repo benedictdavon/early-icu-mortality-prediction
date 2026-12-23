@@ -1,6 +1,6 @@
 """External evaluation of the frozen MIMIC XGBoost bundles on eICU-CRD v2.0.
 
-Protocol: docs/eicu_external_v2_protocol.md and configs/external/eicu_external_v2.yaml (both hash-pinned below).
+Protocol: docs/external_validation_protocol.md and configs/external/eicu_external_v2.yaml (both hash-pinned below).
 
     check            protocol/config/spec hashes and frozen-bundle checks (no eICU data read)
     rehearse         outcome-free demo plumbing check through the score path, then a fresh-process reload check
@@ -30,7 +30,7 @@ from external import eicu_external as ee  # noqa: E402
 from external import shared_inputs as si  # noqa: E402
 
 CONFIG = ROOT / "configs/external/eicu_external_v2.yaml"
-PROTOCOL = ROOT / "docs/eicu_external_v2_protocol.md"
+PROTOCOL = ROOT / "docs/external_validation_protocol.md"
 CONFIG_SHA256 = "91e783896685f7676e181fc8aadb5180010c1a9250f377b7acdea8877793e1c9"
 PROTOCOL_SHA256 = "ef3db62742532cb2147340a6b6433b6017a2917364ce670e7637e857d295d13b"
 OUT = ROOT / "results/eicu_external_v2"

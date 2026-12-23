@@ -3,8 +3,8 @@
 This is the first benchmark run after the [leakage audit](leakage_audit.md). It
 compares MAFNet variants with LightGBM and a tabular model suite on the corrected
 cohort, using the original six-hour features. The bedside, trajectory and
-medication experiments build on it; see [bedside_benchmark.md](bedside_benchmark.md) and
-[medication_experiment.md](medication_experiment.md).
+medication experiments build on it; see the [bedside and trajectory report](bedside_benchmark.md) and
+the [medication report](medication_experiment.md).
 
 These results are exploratory: every patient in the cohort was in a test split
 during earlier development, so there is no independent holdout.
@@ -93,4 +93,4 @@ added new clinical inputs instead of more summaries of the same measurements.
   AUROC of about 0.79 and an AP of about 0.48, at 18% prevalence.
 - The six-hour time series adds 0.22 AP over static features alone.
 - No model clearly outperforms the others at this stage. The later improvement
-  came from adding bedside inputs; see [bedside_benchmark.md](bedside_benchmark.md).
+  came from adding bedside inputs; see the [bedside and trajectory report](bedside_benchmark.md).

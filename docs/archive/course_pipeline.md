@@ -1,6 +1,6 @@
 # Original course pipeline
 
-This is the pipeline as it stood before the [leakage audit](leakage_audit.md),
+This is the pipeline as it stood before the [leakage audit](../reports/leakage_audit.md),
 with its results on the earlier 16,922-patient cohort. It is kept for the record.
 Its cohort, labels and preprocessing had the defects the audit describes, so its
 scores are inflated and should not be compared with the corrected results.
@@ -175,11 +175,11 @@ applied unchanged to test probabilities:
 - balanced F1
 - high precision
 
-See the [evaluation protocol](evaluation_protocol.md) and
-[leakage checklist](leakage_checklist.md). Feature
-provenance is tracked in the [feature dictionary](feature_dictionary.csv), and
+See the [evaluation protocol](../methods/evaluation_protocol.md) and
+[leakage checklist](../methods/leakage_checklist.md). Feature
+provenance is tracked in the [feature dictionary](../feature_dictionary.csv), and
 the expanded first-6-hour feature plan is in
-[`configs/features_expanded.yaml`](../configs/features_expanded.yaml).
+[`configs/features_expanded.yaml`](../../configs/features_expanded.yaml).
 
 ## Course results
 
@@ -211,4 +211,4 @@ precision, Brier score, calibration slope/intercept, and threshold metrics.
 Small subgroups are flagged because their estimates are unreliable.
 
 The age, sex and first-ICU-unit analysis of the final models is in
-[subgroup_analysis.md](subgroup_analysis.md).
+the [subgroup analysis](../reports/subgroup_analysis.md).

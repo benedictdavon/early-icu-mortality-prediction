@@ -9,7 +9,7 @@ additional gain is not statistically significant.
 
 - Cohort: the corrected cohort of 16,651 first ICU stays, alive and still in
   the ICU at hour six, with the same 9,990 / 3,330 / 3,331 patient split as the
-  [corrected benchmark](results_summary.md).
+  [corrected benchmark](corrected_benchmark.md).
 - Outcome: death during the index hospital admission. AP is computed for
   that class.
 - Selection: every choice of inputs, model and blend weights was made on
@@ -65,7 +65,7 @@ each group adds.
 The residual MLP encodes each number against training-set quantile intervals,
 adds missingness indicators and passes the result through two residual blocks
 (the piecewise-linear encoding of
-[Gorishniy et al., 2022](references.md#tabular-models)). It scored below the
+[Gorishniy et al., 2022](../methods/references.md#tabular-models)). It scored below the
 boosted trees on its own but improved the blend.
 
 The selected bedside ensemble averages probabilities with fixed weights:
@@ -141,7 +141,7 @@ The blends were not recalibrated after averaging.
 
 The slope comes from a logistic regression of the outcome on the logit of the
 predicted risk. Expected calibration error uses ten fixed-width bins. The
-reliability curve in the README uses ten equal-count bins of 333 patients.
+reliability curve in the [full report](../../report/REPORT.md#64-calibration) uses ten equal-count bins of 333 patients.
 
 ## Limits
 

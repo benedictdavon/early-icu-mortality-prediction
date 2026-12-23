@@ -51,7 +51,7 @@ tasks. Fine-tuning then uses class-weighted binary cross-entropy, with a positiv
 weight of √(negatives/positives), plus small auxiliary losses. It uses AdamW and
 early stopping on validation average precision. Probabilities are calibrated with
 Platt scaling fit on validation logits. The settings are in
-[`configs/mafnet.yaml`](../configs/mafnet.yaml).
+[`configs/mafnet.yaml`](../../configs/mafnet.yaml).
 
 ## Bugs fixed during the audit
 
@@ -89,7 +89,7 @@ Paired bootstrap differences, 95% intervals:
 - Aggregate branch (MAFNet-Full − MAFNet-T+S): −0.005 AP [−0.025, 0.014], so no
   measurable gain.
 
-In the [bedside ensemble](bedside_benchmark.md), adding MAFNet-T+S to the boosted
+In the [bedside ensemble](../reports/bedside_benchmark.md), adding MAFNet-T+S to the boosted
 trees and the residual MLP raised validation AP from 0.6468 to 0.6479. The final
 ensemble gives it a 15% weight.
 
@@ -104,12 +104,12 @@ captured most of the information in the sequence.
 The largest improvement in the project came later, from adding new clinical
 inputs (neurologic exams, sedation scores, respiratory support) rather than from
 the model. Those inputs raised AP from 0.50 to 0.64 with boosted trees; see
-[bedside_benchmark.md](bedside_benchmark.md).
+the [bedside and trajectory report](../reports/bedside_benchmark.md).
 
 ## Code
 
-- Model: [`src/models/mafnet/model.py`](../src/models/mafnet/model.py)
-- Training and losses: [`src/training/`](../src/training/)
-- Temporal tensors: [`src/features/temporal_tensor_builder.py`](../src/features/temporal_tensor_builder.py)
+- Model: [`src/models/mafnet/model.py`](../../src/models/mafnet/model.py)
+- Training and losses: [`src/training/`](../../src/training/)
+- Temporal tensors: [`src/features/temporal_tensor_builder.py`](../../src/features/temporal_tensor_builder.py)
 - Branch feature rules: [`mafnet_branch_features.md`](mafnet_branch_features.md)
-- Benchmark runner: [`src/experiments/run_corrected_benchmark.py`](../src/experiments/run_corrected_benchmark.py)
+- Benchmark runner: [`src/experiments/run_corrected_benchmark.py`](../../src/experiments/run_corrected_benchmark.py)

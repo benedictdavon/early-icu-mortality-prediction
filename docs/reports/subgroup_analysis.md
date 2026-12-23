@@ -12,7 +12,7 @@ off with it.
 ## Setup
 
 - Models: the frozen trajectory hybrid and bedside ensemble described in
-  [bedside_benchmark.md](bedside_benchmark.md). Nothing was refitted. Replaying
+  [bedside and trajectory report](bedside_benchmark.md). Nothing was refitted. Replaying
   the saved models on the test split reproduced the recorded overall AP and
   AUROC exactly before any subgroup was scored.
 - Patients: the 3,331 test patients (606 deaths).
@@ -34,7 +34,7 @@ off with it.
 - Uncertainty: 95% percentile intervals from 1,000 patient bootstrap resamples
   drawn within each group. Paired differences use the same resamples for both
   models.
-- Small numbers: following the [data contract](data_contract.md), no group,
+- Small numbers: following the [data contract](../data_contract.md), no group,
   count or derived count below 10 patients is published. A group with fewer
   than 10 deaths or survivors reports only its size. Sensitivity and the
   flagged share are withheld when any cell of the screening table (true and
@@ -45,13 +45,13 @@ off with it.
 ## Figures
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_forest_dark.png">
-  <img alt="Forest plot of AUROC, observed-to-predicted deaths and sensitivity at the validation threshold for each age group, sex and first ICU unit, for the trajectory hybrid and bedside ensemble" src="../figures/subgroup_forest_light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../../figures/subgroup_forest_dark.png">
+  <img alt="Forest plot of AUROC, observed-to-predicted deaths and sensitivity at the validation threshold for each age group, sex and first ICU unit, for the trajectory hybrid and bedside ensemble" src="../../figures/subgroup_forest_light.png">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../figures/subgroup_gain_dark.png">
-  <img alt="Paired differences in AP and AUROC between the trajectory hybrid and bedside ensemble in each subgroup; the differences are small and nearly all intervals include zero" src="../figures/subgroup_gain_light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../../figures/subgroup_gain_dark.png">
+  <img alt="Paired differences in AP and AUROC between the trajectory hybrid and bedside ensemble in each subgroup; the differences are small and nearly all intervals include zero" src="../../figures/subgroup_gain_light.png">
 </picture>
 
 ## Findings
@@ -107,7 +107,7 @@ metric, one or two borderline intervals are expected by chance.
 
 ## Full results
 
-Every number here is in [`report/subgroup_results.json`](../report/subgroup_results.json),
+Every number here is in [`report/subgroup_results.json`](../../report/subgroup_results.json),
 including reliability-curve bins. "Withheld" marks screening metrics suppressed
 under the small-number rule.
 
