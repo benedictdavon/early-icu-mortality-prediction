@@ -1,4 +1,4 @@
-"""Generate final portfolio reports from completed aggregate experiment outputs."""
+"""Generate model, calibration and ensemble reports from a completed course run."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from evaluation.ensembles import (
     prediction_matrix,
 )
 from evaluation.metrics import compute_binary_metrics
+from evaluation.selection import rank_candidates, validation_model_order
 from evaluation.thresholds import select_thresholds
 
 DEFAULT_RUN_DIR = ROOT / "results" / "overnight_20260618_111652"
@@ -77,6 +78,7 @@ def _markdown_table(df: pd.DataFrame, columns: list[str], max_rows: int = 20) ->
 
 
 def _test_model_suite(run_dir: Path) -> pd.DataFrame:
+    """Test rows of the suite comparison, ordered by validation rank."""
     table = _read_csv(run_dir / "model_suite" / "model_comparison_table.csv")
     if table.empty:
         return table
@@ -84,7 +86,15 @@ def _test_model_suite(run_dir: Path) -> pd.DataFrame:
         table = table[table["threshold_policy"] == PRIMARY_POLICY]
     if "split" in table.columns:
         table = table[table["split"] == "test"]
-    return table.sort_values(["average_precision", "auc_roc"], ascending=False)
+    results = _read_csv(run_dir / "model_suite" / "model_suite_results.csv")
+    if results.empty:
+        raise ValueError("model_suite_results.csv is needed to rank models on validation")
+    rank = {name: i for i, name in enumerate(validation_model_order(results, policy=PRIMARY_POLICY))}
+    return (
+        table.assign(_rank=table["model_name"].map(rank))
+        .sort_values("_rank", kind="mergesort")
+        .drop(columns="_rank")
+    )
 
 
 def _legacy_ensemble_row(run_dir: Path) -> pd.DataFrame:
@@ -118,7 +128,8 @@ def _mafnet_rows(run_dir: Path) -> pd.DataFrame:
     table = _read_csv(path)
     if table.empty:
         return table
-    test_rows = table.copy()
+    ranked = rank_candidates(table, name_col="ablation")
+    test_rows = ranked.copy()
     rename_map = {
         "test_auc_roc": "auc_roc",
         "test_average_precision": "average_precision",
@@ -128,7 +139,7 @@ def _mafnet_rows(run_dir: Path) -> pd.DataFrame:
     for column in ["auc_roc", "average_precision", "brier_score"]:
         if column in test_rows.columns:
             test_rows[column] = pd.to_numeric(test_rows[column], errors="coerce")
-    return test_rows.sort_values(["average_precision", "auc_roc"], ascending=False)
+    return test_rows
 
 
 def _primary_row(model_suite: pd.DataFrame, model_name: str) -> pd.Series | None:
@@ -643,29 +654,11 @@ def write_final_model_report(run_dir: Path) -> Path:
         f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
         f"Run directory: `{run_dir}`",
         "",
-        "## Final Positioning",
+        "## Test results",
         "",
-        (
-            "LightGBM is the primary final model for portfolio reporting because it "
-            "has the strongest tabular PR-AUC/AUC combination and a good Brier score "
-            "in the completed run."
-        ),
-        (
-            "XGBoost is a practical near-tie on discrimination and has slightly "
-            "higher F1/recall at the validation-selected balanced threshold. Avoid "
-            "claiming LightGBM is definitively superior unless a future paired "
-            "bootstrap comparison on aligned predictions supports that claim."
-        ),
-        (
-            "EBM is the calibrated/interpretable comparison model because it had the "
-            "best tabular Brier score while retaining competitive discrimination."
-        ),
-        (
-            "MAFNet-T+S is the best neural temporal variant. Full MAFNet underperformed "
-            "the best boosted tabular models in this run."
-        ),
-        "",
-        "## Key Test Results",
+        "AUROC and positive-class average precision use continuous risk scores. "
+        "Precision, recall and F1 depend on the operating threshold. "
+        "Paired uncertainty estimates require predictions for the same patients.",
         "",
         _markdown_table(
             pd.DataFrame(key_rows),
@@ -683,8 +676,8 @@ def write_final_model_report(run_dir: Path) -> Path:
         "## Safety And Scope",
         "",
         (
-            "This is retrospective academic/portfolio research, not a clinical "
-            "deployment. The test set is used only for final reporting after model, "
+            "This report describes a retrospective course experiment. "
+            "The protocol reserves the test set for reporting after model, "
             "threshold, and calibration decisions are made on training/validation data."
         ),
         (
@@ -709,7 +702,7 @@ def generate_reports(run_dir: Path, *, n_bootstraps: int, seed: int) -> list[Pat
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate final polish reports")
+    parser = argparse.ArgumentParser(description="Generate model, calibration and ensemble reports")
     parser.add_argument("--run-dir", default=str(DEFAULT_RUN_DIR))
     parser.add_argument("--n-bootstraps", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)

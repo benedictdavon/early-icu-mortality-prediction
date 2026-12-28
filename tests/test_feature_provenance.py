@@ -79,6 +79,26 @@ def test_known_uncertain_legacy_feature_is_flagged_as_disallowed():
     assert match_feature_name("has_metastatic_cancer").leakage_risk == "high"
 
 
+def test_prior_metastatic_cancer_is_allowed_as_prior_history_feature():
+    result = validate_feature_provenance(["prior_metastatic_cancer"])
+
+    assert result["unmatched"] == []
+    assert result["disallowed"] == []
+    entry = match_feature_name("prior_metastatic_cancer")
+    assert entry.feature_name == "prior_metastatic_cancer"
+    assert entry.leakage_risk == "low"
+    assert entry.time_window_end == "ICU admission"
+
+
+def test_checked_in_dictionary_marks_prior_metastatic_cancer_allowed():
+    dictionary = pd.read_csv("docs/feature_dictionary.csv")
+    row = dictionary.loc[dictionary["feature_name"] == "prior_metastatic_cancer"].iloc[0]
+
+    assert row["leakage_risk"] == "low"
+    assert bool(row["allowed_for_model"]) is True
+    assert "completed prior admissions only" in row["aggregation"]
+
+
 def test_checked_in_feature_dictionary_csv_matches_schema():
     dictionary = pd.read_csv("docs/feature_dictionary.csv")
 

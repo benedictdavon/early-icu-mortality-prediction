@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 from config import hosp_path, icu_path, label_path
+from .prediction_time import prediction_time
 
 def setup_directories():
     """Create output directory if it doesn't exist."""
@@ -19,7 +20,7 @@ def load_cohort(cohort_path):
     cohort['earliest_record'] = pd.to_datetime(cohort['earliest_record'])
     
     # Define observation window endpoints
-    cohort['window_end'] = cohort['intime'] + pd.Timedelta(hours=6)
+    cohort['window_end'] = prediction_time(cohort['intime'])
     cohort['window_end_bmi'] = cohort['window_end']
     
     print(f"Loaded cohort with {len(cohort)} patients")

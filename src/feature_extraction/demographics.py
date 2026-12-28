@@ -1,7 +1,6 @@
 import os
 import pandas as pd
 import re
-from tqdm import tqdm
 import numpy as np
 from datetime import timedelta
 
@@ -52,23 +51,62 @@ def extract_demographics(cohort, hosp_path):
     return features
 
 
+def eligible_prior_admissions(cohort, admissions):
+    """Return (stay_id, hadm_id) pairs for the completed prior admissions of each stay.
+
+    An admission is eligible history for an index ICU stay only if it belongs to the
+    same subject, is not the index hospitalization, has a known discharge time, and was
+    discharged strictly before the ICU admission. Diagnoses are billing codes assigned
+    at discharge, so admissions that overlap the ICU admission would leak future
+    information into the features.
+    """
+    stays = cohort[["stay_id", "subject_id", "hadm_id", "intime"]].copy()
+    stays["intime"] = pd.to_datetime(stays["intime"])
+
+    prior = admissions[["subject_id", "hadm_id", "dischtime"]].copy()
+    prior["dischtime"] = pd.to_datetime(prior["dischtime"], errors="coerce")
+    prior = prior.rename(columns={"hadm_id": "prior_hadm_id"})
+
+    pairs = stays.merge(prior, on="subject_id", how="inner")
+    eligible = (
+        pairs["prior_hadm_id"].ne(pairs["hadm_id"])
+        & pairs["dischtime"].notna()
+        & (pairs["dischtime"] < pairs["intime"])
+    )
+    return (
+        pairs.loc[eligible, ["stay_id", "prior_hadm_id"]]
+        .rename(columns={"prior_hadm_id": "hadm_id"})
+        .drop_duplicates()
+        .reset_index(drop=True)
+    )
+
+
+def eligible_prior_diagnoses(cohort, admissions, diagnoses):
+    """Return diagnosis rows from each stay's eligible prior admissions, with stay_id."""
+    pairs = eligible_prior_admissions(cohort, admissions)
+    pairs = pairs.merge(cohort[["stay_id", "subject_id"]], on="stay_id", how="left")
+    return pairs.merge(diagnoses, on=["subject_id", "hadm_id"], how="inner")
+
+
 def extract_prior_diagnoses(features, hosp_path):
     """Extract information about prior diagnoses with ICD chapter categorization."""
     # Load admissions and diagnoses tables
     admissions = pd.read_csv(
         os.path.join(hosp_path, "_admissions.csv"),
-        usecols=["subject_id", "hadm_id", "admittime"],
+        usecols=["subject_id", "hadm_id", "dischtime"],
     )
-    admissions["admittime"] = pd.to_datetime(admissions["admittime"])
-
     diagnoses = pd.read_csv(
         os.path.join(hosp_path, "_diagnoses_icd.csv"),
         usecols=["subject_id", "hadm_id", "icd_code", "icd_version"],
     )
+    return build_prior_diagnosis_features(features, admissions, diagnoses)
 
-    # Create lookup dictionary for ICU admission times
-    icu_admit_dict = features.set_index("subject_id")["intime"].to_dict()
 
+def build_prior_diagnosis_features(cohort, admissions, diagnoses):
+    """Build prior-diagnosis features per stay from its completed prior admissions.
+
+    Returns one row per stay_id in cohort. Stays without eligible history get zeros.
+    """
     # ICD code categorization functions
     def map_icd9_to_chapter(icd_code_str):
         """Map ICD-9 code to clinical chapter"""
@@ -173,12 +211,6 @@ def extract_prior_diagnoses(features, hosp_path):
             return "factors_health_status"
         return "other_icd10"
 
-    # Create a dataframe with unique subject IDs
-    subject_ids = features["subject_id"].unique()
-    prior_dx_df = pd.DataFrame({"subject_id": subject_ids})
-    prior_dx_df["has_prior_diagnoses"] = 0  # Default value
-
-    # Initialize columns for ICD chapters
     icd_chapters = [
         "infectious_parasitic",
         "neoplasms",
@@ -204,82 +236,30 @@ def extract_prior_diagnoses(features, hosp_path):
         "unknown",
     ]
 
+    prior_dx = eligible_prior_diagnoses(cohort, admissions, diagnoses)
+    prior_dx["icd_chapter"] = [
+        map_icd9_to_chapter(code)
+        if version == 9
+        else (map_icd10_to_chapter(code) if version == 10 else "unknown")
+        for code, version in zip(prior_dx["icd_code"], prior_dx["icd_version"])
+    ]
+
+    stay_ids = cohort["stay_id"].drop_duplicates().to_numpy()
+    totals = prior_dx.groupby("stay_id").size().reindex(stay_ids, fill_value=0)
+    chapter_counts = (
+        prior_dx.groupby(["stay_id", "icd_chapter"])
+        .size()
+        .unstack(fill_value=0)
+        .reindex(index=stay_ids, columns=icd_chapters, fill_value=0)
+    )
+
+    prior_dx_df = pd.DataFrame({"stay_id": stay_ids})
+    prior_dx_df["has_prior_diagnoses"] = (totals.to_numpy() > 0).astype(int)
     for chapter in icd_chapters:
-        prior_dx_df[f"prev_dx_{chapter}_count"] = 0
+        prior_dx_df[f"prev_dx_{chapter}_count"] = chapter_counts[chapter].to_numpy()
+    prior_dx_df["prev_dx_count_total"] = totals.to_numpy()
 
-    # Store all prior diagnoses
-    all_prior_dx = []
-
-    # Process each patient
-    for subject_id in tqdm(subject_ids, desc="Processing prior diagnoses"):
-        # Get all admissions for this patient
-        pt_admissions = admissions[admissions["subject_id"] == subject_id]
-
-        if not pt_admissions.empty and subject_id in icu_admit_dict:
-            # Get the ICU admission time for this patient
-            icu_admit = icu_admit_dict[subject_id]
-
-            # Check for prior admissions
-            prior_admits = pt_admissions[pt_admissions["admittime"] < icu_admit]
-
-            if len(prior_admits) > 0:
-                # Check if prior admissions have diagnoses
-                prior_hadm_ids = prior_admits["hadm_id"].tolist()
-                prior_diagnoses = diagnoses[
-                    diagnoses["hadm_id"].isin(prior_hadm_ids)
-                ].copy()
-
-                if not prior_diagnoses.empty:
-                    # Update has_prior_diagnoses value for this subject
-                    prior_dx_df.loc[
-                        prior_dx_df["subject_id"] == subject_id, "has_prior_diagnoses"
-                    ] = 1
-
-                    # Categorize diagnoses by ICD chapters
-                    prior_diagnoses["icd_chapter"] = prior_diagnoses.apply(
-                        lambda r: (
-                            map_icd9_to_chapter(r["icd_code"])
-                            if r["icd_version"] == 9
-                            else (
-                                map_icd10_to_chapter(r["icd_code"])
-                                if r["icd_version"] == 10
-                                else "unknown"
-                            )
-                        ),
-                        axis=1,
-                    )
-
-                    # Count diagnoses by chapter
-                    chapter_counts = (
-                        prior_diagnoses["icd_chapter"].value_counts().to_dict()
-                    )
-
-                    # Update counts in the dataframe
-                    for chapter, count in chapter_counts.items():
-                        col_name = f"prev_dx_{chapter}_count"
-                        if col_name in prior_dx_df.columns:
-                            prior_dx_df.loc[
-                                prior_dx_df["subject_id"] == subject_id, col_name
-                            ] = count
-
-                    # Add total count
-                    prior_dx_df.loc[
-                        prior_dx_df["subject_id"] == subject_id, "prev_dx_count_total"
-                    ] = len(prior_diagnoses)
-                else:
-                    prior_dx_df.loc[
-                        prior_dx_df["subject_id"] == subject_id, "prev_dx_count_total"
-                    ] = 0
-            else:
-                prior_dx_df.loc[
-                    prior_dx_df["subject_id"] == subject_id, "prev_dx_count_total"
-                ] = 0
-        else:
-            prior_dx_df.loc[
-                prior_dx_df["subject_id"] == subject_id, "prev_dx_count_total"
-            ] = 0
-
-    print(f"Extracted prior diagnosis information for {len(prior_dx_df)} patients")
+    print(f"Extracted prior diagnosis information for {len(prior_dx_df)} stays")
     return prior_dx_df
 
 
@@ -287,51 +267,42 @@ def extract_metastatic_cancer_flag(cohort, hosp_path):
     """Extract metastatic cancer flag based on ICD diagnosis codes."""
     print("Extracting metastatic cancer flag...")
 
-    # Load diagnoses table
+    # Load diagnoses and admissions tables
     diagnoses = pd.read_csv(
         os.path.join(hosp_path, "_diagnoses_icd.csv"),
         usecols=["subject_id", "hadm_id", "icd_code", "icd_version"],
     )
-
-    # Get admissions to match hadm_id with cohort
     admissions = pd.read_csv(
-        os.path.join(hosp_path, "_admissions.csv"), usecols=["subject_id", "hadm_id"]
+        os.path.join(hosp_path, "_admissions.csv"),
+        usecols=["subject_id", "hadm_id", "dischtime"],
     )
+    return build_metastatic_cancer_flag(cohort, admissions, diagnoses)
 
-    # Define ICD codes for metastatic cancer
-    # ICD-9 codes for metastatic cancer
-    icd9_metastatic = [
-        "196",
-        "197",
-        "198",
-        "199.0",
-        "199.1",  # Main metastatic codes
-    ]
-    # Include codes that start with these patterns
-    icd9_patterns = ["196.", "197.", "198."]
+
+def build_metastatic_cancer_flag(cohort, admissions, diagnoses):
+    """Flag stays whose completed prior admissions carry a metastatic cancer ICD code.
+
+    Returns one row per stay_id in cohort with prior_metastatic_cancer (0 or 1).
+    """
+    # Metastatic cancer codes (Elixhauser definition). MIMIC-IV stores ICD codes
+    # without dots (e.g. "1970"), so codes are normalized to dotless form and
+    # matched by prefix.
+    # ICD-9: 196.x-198.x secondary neoplasms, 199.0 disseminated, 199.1 other.
+    icd9_prefixes = ("196", "197", "198", "1990", "1991")
 
     # ICD-10 codes for metastatic cancer
     icd10_metastatic = ["C77", "C78", "C79", "C7B", "C80"]
 
-    # Merge cohort with admissions to get hadm_id
-    cohort_adm = cohort.merge(admissions, on="subject_id", how="left")
-
-    # Get all diagnoses for cohort patients
-    cohort_dx = diagnoses[diagnoses["subject_id"].isin(cohort["subject_id"])]
-
     # Flag metastatic cancer diagnoses
-    def is_metastatic(row):
-        code = str(row["icd_code"]).strip().upper()
-        version = row["icd_version"]
+    def is_metastatic(icd_code, version):
+        code = str(icd_code).strip().upper().replace(".", "")
+        try:
+            version = int(version)
+        except (TypeError, ValueError):
+            return False
 
         if version == 9:
-            # Check exact codes
-            if code in icd9_metastatic:
-                return True
-            # Check pattern starts
-            for pattern in icd9_patterns:
-                if code.startswith(pattern):
-                    return True
+            return code.startswith(icd9_prefixes)
         elif version == 10:
             # Check ICD-10 codes (using startswith for category)
             for metastatic_code in icd10_metastatic:
@@ -339,34 +310,24 @@ def extract_metastatic_cancer_flag(cohort, hosp_path):
                     return True
         return False
 
-    # Apply the metastatic function
-    cohort_dx["is_metastatic"] = cohort_dx.apply(is_metastatic, axis=1)
-
-    # Group by subject_id and get if any diagnosis is metastatic
-    metastatic_by_subject = (
-        cohort_dx.groupby("subject_id")["is_metastatic"].any().reset_index()
+    prior_dx = eligible_prior_diagnoses(cohort, admissions, diagnoses)
+    is_flagged = pd.Series(
+        [
+            is_metastatic(code, version)
+            for code, version in zip(prior_dx["icd_code"], prior_dx["icd_version"])
+        ],
+        index=prior_dx.index,
+        dtype=bool,
     )
-    metastatic_by_subject.rename(
-        columns={"is_metastatic": "has_metastatic_cancer"}, inplace=True
-    )
+    flagged_stays = set(prior_dx.loc[is_flagged, "stay_id"])
 
-    # Convert boolean to int for consistency
-    metastatic_by_subject["has_metastatic_cancer"] = metastatic_by_subject[
-        "has_metastatic_cancer"
-    ].astype(int)
+    stay_ids = cohort["stay_id"].drop_duplicates().to_numpy()
+    result = pd.DataFrame({"stay_id": stay_ids})
+    result["prior_metastatic_cancer"] = result["stay_id"].isin(flagged_stays).astype(int)
 
-    # Ensure all cohort subjects are included, even those without metastatic cancer
-    result = pd.DataFrame({"subject_id": cohort["subject_id"].unique()})
-    result = result.merge(metastatic_by_subject, on="subject_id", how="left")
-    result["has_metastatic_cancer"] = (
-        result["has_metastatic_cancer"].fillna(0).astype(int)
-    )
-
-    metastatic_count = result["has_metastatic_cancer"].sum()
+    metastatic_count = result["prior_metastatic_cancer"].sum()
     print(
-        f"Identified {metastatic_count} patients with metastatic cancer ({metastatic_count/len(result):.1%} of cohort)"
+        f"Identified {metastatic_count} stays with metastatic cancer in completed prior admissions ({metastatic_count/len(result):.1%} of cohort)"
     )
 
     return result
-
-

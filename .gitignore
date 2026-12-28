@@ -16,11 +16,26 @@ __MACOSX/
 *.npy
 *.npz
 *.csv
+*.tsv
+*.xls
+*.xlsx
+*.db
+*.sqlite
+*.sqlite3
+*.html
+*.log
+*.gz
 *.zip
 *.mat
 data/
+# Source package under src/data, not a data directory.
+!src/data/
 results/
-figures/
+figures/*
+# README figures drawn from aggregate outputs by tools/make_figures.py
+!figures/*_light.png
+!figures/*_dark.png
+!figures/figure_data.json
 artifacts/
 checkpoints/
 /models/
@@ -28,6 +43,8 @@ outputs/
 predictions/
 *prediction*
 *predictions*
+# Source module, not a prediction artifact.
+!src/feature_extraction/prediction_time.py
 configs/paths.yaml
 configs/local*.yaml
 configs/*secret*.yaml
@@ -36,3 +53,19 @@ configs/*secret*.yaml
 docs/*
 !docs/feature_dictionary.csv
 !docs/*.md
+!docs/archive/
+docs/archive/*
+!docs/archive/*.md
+!docs/guides/
+docs/guides/*
+!docs/guides/*.md
+!docs/methods/
+docs/methods/*
+!docs/methods/*.md
+!docs/reports/
+docs/reports/*
+!docs/reports/*.md
+
+# Local instructions for AI coding assistants (kept out of the public repo)
+AGENTS.md
+CLAUDE.md

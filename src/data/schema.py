@@ -39,8 +39,14 @@ def normalize_column_name(column: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", str(column).strip().lower()).strip("_")
 
 
+_MERGE_SUFFIX = re.compile(r"(?:_[xy])+$")
+
+
 def is_identifier_column(column: str) -> bool:
-    return normalize_column_name(column) in IDENTIFIER_COLUMNS
+    """True for identifiers, including merge variants such as `subject_id_x`."""
+    normalized = normalize_column_name(column)
+    base = _MERGE_SUFFIX.sub("", normalized)
+    return normalized in IDENTIFIER_COLUMNS or base in IDENTIFIER_COLUMNS
 
 
 def is_target_column(column: str, target_col: str = "mortality") -> bool:

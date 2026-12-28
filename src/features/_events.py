@@ -6,6 +6,7 @@ import re
 
 import pandas as pd
 
+from observation_constants import OBSERVATION_HOURS
 from features.temporal_window import filter_events_to_observation_window
 
 
@@ -23,7 +24,7 @@ def prepare_windowed_events(
     id_col: str,
     event_time_col: str,
     intime_col: str = "intime",
-    window_hours: float = 6.0,
+    window_hours: float = OBSERVATION_HOURS,
 ) -> pd.DataFrame:
     """Filter events to the observation window and add hours-from-admit.
 

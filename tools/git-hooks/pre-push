@@ -1,0 +1,48 @@
+#!/bin/sh
+# Pre-push guard against publishing MIMIC-IV-derived data. See docs/data_contract.md.
+#
+# Install (once per clone; applies to every worktree of the clone):
+#   cp tools/git-hooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
+#
+# Runs tools/check_patient_data.py on every commit and tag being pushed. It also
+# blocks work built on a retired history, if this clone names one:
+#   git config --add hooks.blockedHistory <commit>
+# Do not bypass with --no-verify. Fix the commit instead.
+
+remote="$1"
+checker="$(git rev-parse --show-toplevel)/tools/check_patient_data.py"
+
+fail() {
+    echo "pre-push: $*" >&2
+    status=1
+}
+
+python=
+for candidate in python3 python py; do
+    if "$candidate" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then
+        python=$candidate
+        break
+    fi
+done
+if [ -z "$python" ] || [ ! -f "$checker" ]; then
+    echo "pre-push: cannot run tools/check_patient_data.py (needs Python 3.9+ and a checkout that has it)." >&2
+    exit 1
+fi
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac   # all zeros: a deletion
+
+    for blocked in $(git config --get-all hooks.blockedHistory); do
+        if git cat-file -e "${blocked}^{commit}" 2>/dev/null &&
+            git merge-base --is-ancestor "$blocked" "$local_sha"; then
+            fail "$local_ref is built on a retired history."
+            fail "  Move only your own commits: git rebase --onto origin/main <old-base> <branch>"
+            continue 2
+        fi
+    done
+
+    "$python" "$checker" "$local_sha" --not --remotes="$remote" </dev/null || fail "$local_ref was not pushed."
+done
+
+exit $status

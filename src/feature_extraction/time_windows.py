@@ -2,8 +2,19 @@
 import pandas as pd
 import numpy as np
 import os
+from collections import Counter
 from tqdm import tqdm
 import sys
+
+from .observation_eligibility import (
+    classify_observation_events,
+    combine_exclusion_counts,
+    exclusion_counts,
+    format_exclusion_table,
+    validate_lookback_hours,
+)
+from .prediction_time import OBSERVATION_HOURS
+from temperature_units import format_temperature_counts, normalize_temperature_units
 
 
 def _make_tqdm(
@@ -41,16 +52,26 @@ def _chunked_measurements(
     path: str,
     *,
     id_col: str,
-    source_to_stay: dict[int, int],
-    stay_ids: set[int],
-    intime_by_stay: dict[int, pd.Timestamp],
+    cohort: pd.DataFrame,
     itemid_to_variable: dict[int, str],
-    max_hours: float,
-    chunk_size: int = 1_000_000,
+    source: str,
+    lookback_hours: float,
     description: str,
+    include_hadm: bool = False,
+    chunk_size: int = 1_000_000,
 ) -> pd.DataFrame:
-    """Read one event table in chunks and return rows within 6h for target variables."""
+    """Read one event table in chunks and return observation-eligible rows.
+
+    Rows must pass the shared rules in ``observation_eligibility``. Lab rows are
+    placed at ``storetime`` and charted rows at ``charttime``, so
+    ``hours_from_admit`` is measured from ``availability_time``.
+    """
+    usecols = [id_col, "charttime", "storetime", "itemid", "valuenum"]
+    if include_hadm:
+        usecols.append("hadm_id")
     frames: list[pd.DataFrame] = []
+    count_tables: list[pd.DataFrame] = []
+    temperature_counts: Counter = Counter()
     relevant_itemids = list(itemid_to_variable.keys())
     total_rows = 0
     total_kept = 0
@@ -59,7 +80,7 @@ def _chunked_measurements(
         _make_tqdm(
             pd.read_csv(
                 path,
-                usecols=[id_col, "charttime", "itemid", "valuenum"],
+                usecols=usecols,
                 dtype={"stay_id": "Int64", "subject_id": "Int64", "itemid": "Int64", "valuenum": float},
                 chunksize=chunk_size,
             ),
@@ -70,59 +91,53 @@ def _chunked_measurements(
     ):
         chunk = chunk_orig.copy()
         total_rows += len(chunk)
-        chunk = chunk.dropna(subset=[id_col, "itemid", "charttime", "valuenum"])
+        chunk = chunk.dropna(subset=[id_col, "itemid", "valuenum"])
         if chunk.empty:
             continue
 
         chunk[id_col] = chunk[id_col].astype(int)
         chunk["itemid"] = chunk["itemid"].astype(int)
 
-        # Map source subject/stay identifier to canonical stay_id
-        chunk["stay_id"] = chunk[id_col].map(source_to_stay)
-        chunk = chunk.dropna(subset=["stay_id"])
-        chunk["stay_id"] = chunk["stay_id"].astype(int)
-        chunk = chunk[chunk["stay_id"].isin(stay_ids)]
-        if chunk.empty:
-            continue
-
         chunk = chunk[chunk["itemid"].isin(relevant_itemids)]
         if chunk.empty:
             continue
 
-        chunk["charttime"] = pd.to_datetime(chunk["charttime"], errors="coerce")
-        chunk = chunk.dropna(subset=["charttime"])
-        if chunk.empty:
-            continue
-
-        chunk["intime"] = chunk["stay_id"].map(intime_by_stay)
-        chunk = chunk.dropna(subset=["intime"])
-        if chunk.empty:
-            continue
-
-        chunk["hours_from_admit"] = (
-            pd.to_datetime(chunk["charttime"]) - pd.to_datetime(chunk["intime"])
-        ).dt.total_seconds() / 3600
-        chunk = chunk[chunk["hours_from_admit"] <= max_hours]
+        # Convert temperature to Celsius by item ID before variable mapping
+        chunk, chunk_temperature = normalize_temperature_units(chunk)
+        temperature_counts.update(chunk_temperature)
         if chunk.empty:
             continue
 
         chunk["variable"] = chunk["itemid"].map(itemid_to_variable)
-        chunk = chunk.dropna(subset=["variable"])
-        if chunk.empty:
+        classified = classify_observation_events(
+            chunk,
+            cohort,
+            key_col=id_col,
+            source=source,
+            lookback_hours=lookback_hours,
+        )
+        count_tables.append(exclusion_counts(classified, by="variable"))
+        eligible = classified[classified["exclusion_reason"].isna()]
+        if eligible.empty:
             continue
 
-        total_kept += len(chunk)
+        total_kept += len(eligible)
         if chunk_idx < 1:
-            print(f"{description}: first chunk rows kept = {len(chunk)}")
+            print(f"{description}: first chunk rows kept = {len(eligible)}")
 
         frames.append(
-            chunk[["stay_id", "variable", "hours_from_admit", "valuenum"]].copy()
+            eligible[["stay_id", "variable", "hours_from_admit", "valuenum"]].copy()
         )
+
+    for line in format_exclusion_table(combine_exclusion_counts(count_tables)):
+        print(f"{description} exclusions {line}")
+    if source == "chart":
+        print(format_temperature_counts(temperature_counts))
 
     if not frames:
         return pd.DataFrame(columns=["stay_id", "variable", "hours_from_admit", "valuenum"])
 
-    print(f"{description}: filtered rows {total_kept} from {total_rows} scanned rows")
+    print(f"{description}: eligible rows {total_kept} from {total_rows} scanned rows")
     return pd.concat(frames, ignore_index=True)
 
 
@@ -131,8 +146,14 @@ def _build_window_columns(
     measurements: pd.DataFrame,
     variables: list[str],
     time_windows: list[int],
+    lookback_hours: float = 0.0,
 ) -> pd.DataFrame:
-    """Populate {variable}_hour_{window} columns from nearest measurements."""
+    """Populate {variable}_hour_{window} columns from nearest eligible measurements.
+
+    Measurements must already be filtered by the observation rules. Hour 0 covers
+    ``[-lookback_hours, 1]`` and is bounded below, so pre-ICU data is used only
+    when a lookback is configured.
+    """
     output = result_df.copy(deep=True)
     for var_name in _make_tqdm(
         variables,
@@ -148,7 +169,10 @@ def _build_window_columns(
 
         for window in time_windows:
             if window == 0:
-                filtered = var_data[var_data["hours_from_admit"] <= 1.0]
+                filtered = var_data[
+                    (var_data["hours_from_admit"] >= -lookback_hours)
+                    & (var_data["hours_from_admit"] <= 1.0)
+                ]
             else:
                 lower = max(0.0, window - 0.5)
                 upper = window + 0.5
@@ -199,10 +223,20 @@ def _window_coverage_report(
         )
     return coverage
 
-def extract_early_window_features(cohort, icu_path, hosp_path):
-    """Memory-optimized extraction of time window features with better performance."""
+def extract_early_window_features(cohort, icu_path, hosp_path, lookback_hours=0.0):
+    """Memory-optimized extraction of time window features with better performance.
+
+    Measurements follow the shared observation rules: charttime within
+    [intime - lookback_hours, intime + OBSERVATION_HOURS], and for labs and
+    chartevents a storetime that is present and no later than the cutoff.
+    """
     print("Extracting early time window features with improved debugging...")
-    
+    lookback_hours = validate_lookback_hours(lookback_hours)
+    print(
+        f"Observation rules: observation_hours={OBSERVATION_HOURS}, "
+        f"lookback_hours={lookback_hours:g}"
+    )
+
     # Define time windows and variables up front
     time_windows = [0, 1, 2, 3, 4, 6]
     
@@ -210,7 +244,7 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
         'heart_rate': [220045],   # Heart Rate
         'resp_rate': [220210],    # Respiratory Rate
         'map': [220052],          # Mean Arterial Pressure
-        'temp': [223761, 223762], # Temperature in C and F
+        'temp': [223761, 223762], # Temperature: 223761 is F, 223762 is C (converted to C below)
         'sbp': [220179],          # Systolic BP
         'dbp': [220180],          # Diastolic BP
         'spo2': [220277]          # SpO2
@@ -280,13 +314,12 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
         vital_measurements = _chunked_measurements(
             chart_path,
             id_col="stay_id",
-            source_to_stay={sid: sid for sid in stay_ids},
-            stay_ids=set(stay_ids),
-            intime_by_stay=intime_dict,
+            cohort=cohort,
             itemid_to_variable=vital_itemid_to_variable,
-            max_hours=6.0,
-            chunk_size=1_000_000,
+            source="chart",
+            lookback_hours=lookback_hours,
             description="Scanning chart events (vitals)",
+            chunk_size=1_000_000,
         )
         print(f"Total vital measurement rows across all chunks: {len(vital_measurements)}")
         _window_coverage_report(
@@ -299,6 +332,7 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
             vital_measurements,
             list(vital_itemids.keys()),
             time_windows,
+            lookback_hours=lookback_hours,
         )
 
         lab_path = os.path.join(hosp_path, "_labevents.csv")
@@ -315,13 +349,13 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
         lab_measurements = _chunked_measurements(
             lab_path,
             id_col="subject_id",
-            source_to_stay=subject_to_stay,
-            stay_ids=set(stay_ids),
-            intime_by_stay=intime_dict,
+            cohort=cohort,
             itemid_to_variable=lab_itemid_to_variable,
-            max_hours=6.0,
-            chunk_size=1_000_000,
+            source="lab",
+            lookback_hours=lookback_hours,
             description="Scanning lab events",
+            include_hadm=True,
+            chunk_size=1_000_000,
         )
         print(f"Total lab measurement rows across all chunks: {len(lab_measurements)}")
         _window_coverage_report(
@@ -334,6 +368,7 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
             lab_measurements,
             list(lab_itemids.keys()),
             time_windows,
+            lookback_hours=lookback_hours,
         )
 
         ###########################################
@@ -390,9 +425,15 @@ def extract_early_window_features(cohort, icu_path, hosp_path):
         )
         return result_df
     except Exception as e:
-        print(f"Vectorized path failed ({str(e)}), falling back to legacy per-patient loop")
+        # The legacy loop below predates the observation rules (no lower bound
+        # on hour 0, no storetime check). Fail instead of silently using it.
+        raise RuntimeError(
+            f"Early window extraction failed: {e}. The legacy per-patient fallback "
+            "is not used because it does not apply the observation rules."
+        ) from e
 
-    # Fallback to legacy extraction implementation below for backward compatibility.
+    # Legacy extraction implementation below is unreachable after the raise above.
+    # Kept for reference only; see the notes in the change report.
     ###########################################
     # VITALS EXTRACTION
     ###########################################
@@ -848,7 +889,9 @@ def extract_early_window_values(data, cohort, itemids, var_name, time_windows):
             (data['stay_id'] == stay_id) & 
             (data['itemid'].isin(itemids))
         ].copy()  # Explicit .copy() to prevent warning
-        
+        # Convert temperature to Celsius by item ID, as the other extractors do
+        pts_data, _ = normalize_temperature_units(pts_data)
+
         # Calculate hours from admission
         pts_data['hours_from_admit'] = (pts_data['charttime'] - intime).dt.total_seconds() / 3600
         

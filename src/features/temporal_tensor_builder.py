@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from observation_constants import OBSERVATION_HOURS
 from features._events import prepare_windowed_events, sanitize_feature_token
 from features.temporal_channels import TEMPORAL_CHANNELS
 
@@ -220,18 +221,28 @@ def build_15min_temporal_tensors(
     *,
     channels: tuple[str, ...] = TEMPORAL_CHANNELS,
     id_col: str = "stay_id",
-    event_time_col: str = "charttime",
+    event_time_col: str = "event_time",
     variable_col: str = "variable",
     value_col: str = "valuenum",
     intime_col: str = "intime",
-    window_hours: float = 6.0,
+    window_hours: float = OBSERVATION_HOURS,
     bin_minutes: int = 15,
 ) -> dict:
     """Return raw temporal value, mask, delta, and count tensors.
 
     Shapes are `(n_stays, n_bins, n_channels)`. Missing values are stored as
     zero in `x_temporal`; the corresponding `mask_temporal` entry is zero.
+
+    Events are binned on `event_time_col`, the availability time written by
+    `tools/build_first6h_events.py` (`storetime` for labs, `charttime` for
+    charted rows). An events file without that column is rejected.
     """
+    if event_time_col not in events.columns:
+        raise ValueError(
+            f"events missing column {event_time_col!r}: the file predates availability "
+            "times. Rebuild it with tools/build_first6h_events.py instead of reusing "
+            "a charttime-only events CSV."
+        )
     required_cols = {id_col, event_time_col, variable_col, value_col}
     missing_cols = required_cols - set(events.columns)
     if missing_cols:
@@ -369,6 +380,9 @@ class TemporalTensorNormalizer:
             np.log1p(np.minimum(bundle["count_temporal"], count_clip))
             / np.log1p(count_clip)
         ).astype(np.float32)
+        # Record the clips used so consumers can invert or rebuild delta.
+        normalized["delta_clip_hours"] = float(delta_clip_hours)
+        normalized["count_clip"] = float(count_clip)
         return normalized
 
 

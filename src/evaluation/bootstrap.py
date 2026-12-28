@@ -154,11 +154,16 @@ def paired_bootstrap_metric_difference(
     n_boot: int = 1000,
     seed: int = 42,
     confidence: float = 0.95,
+    groups=None,
 ) -> dict:
     """Paired bootstrap CI for metric(model_a) - metric(model_b).
 
     The same sampled row indices are used for both models. Samples that cannot
     evaluate the requested metric, such as one-class AUC samples, are skipped.
+
+    With `groups` (for example subject ids), the bootstrap resamples whole groups
+    with replacement and keeps every row of each sampled group. Without it, rows
+    are resampled individually, which is unchanged from the ungrouped behaviour.
     """
     y = np.asarray(y_true).astype(int)
     p_a = np.asarray(p_model_a).astype(float)
@@ -167,6 +172,14 @@ def paired_bootstrap_metric_difference(
         raise ValueError("y_true and both prediction arrays must have the same length")
     if len(y) == 0:
         raise ValueError("paired bootstrap requires at least one row")
+    if groups is not None:
+        group_codes = np.unique(np.asarray(groups), return_inverse=True)[1].reshape(-1)
+        if len(group_codes) != len(y):
+            raise ValueError("groups must have one entry per row")
+        group_order = np.argsort(group_codes, kind="stable")
+        group_sizes = np.bincount(group_codes)
+        group_starts = np.concatenate([[0], np.cumsum(group_sizes)[:-1]])
+        n_groups = int(len(group_sizes))
 
     estimate_a = _metric_value(y, p_a, metric_name, threshold=threshold_a)
     estimate_b = _metric_value(y, p_b, metric_name, threshold=threshold_b)
@@ -175,7 +188,16 @@ def paired_bootstrap_metric_difference(
     rng = np.random.default_rng(seed)
     diffs = []
     for _ in range(n_boot):
-        idx = rng.integers(0, len(y), len(y))
+        if groups is None:
+            idx = rng.integers(0, len(y), len(y))
+        else:
+            sampled = rng.integers(0, n_groups, n_groups)
+            idx = np.concatenate(
+                [
+                    group_order[group_starts[g] : group_starts[g] + group_sizes[g]]
+                    for g in sampled
+                ]
+            )
         try:
             value_a = _metric_value(y[idx], p_a[idx], metric_name, threshold=threshold_a)
             value_b = _metric_value(y[idx], p_b[idx], metric_name, threshold=threshold_b)
@@ -213,4 +235,5 @@ def paired_bootstrap_metric_difference(
         "n_boot": int(n_boot),
         "n_success": int(len(diffs)),
         "confidence": float(confidence),
+        "resampling_unit": "stay" if groups is None else "subject",
     }

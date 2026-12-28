@@ -1,0 +1,61 @@
+# Full GPU profile. Restricted MIMIC-IV data, three or more seeds.
+#
+#   python -m pipeline run --profile full --run-dir results/overnight_gpu_001
+#
+# data_dir is relative to the checkout (the same default the overnight wrappers used).
+# Point it at local data with --set data_dir=... or ICU_DATA_DIR; keep local paths out of
+# this file.
+
+name: full
+description: Full corrected benchmark on the GPU. Three seeds, default model sizes and epochs.
+
+data_dir: data
+device: cuda
+require_gpu: true             # the orchestrator checks torch.cuda before any stage runs
+preflight_tests: true         # runs pytest once before the stages (the old RUN_PYTEST=1)
+
+seed: 42
+
+# The benchmark's seeds (training only; the split does not change with the seed). min_seeds 3
+# is the run_corrected_benchmark default and the floor for a full run.
+seeds: [1, 2, 3]
+min_seeds: 3
+
+cohort_version: null          # null: the run directory name is the cohort label
+skip_existing_artifacts: true
+rebuild_split_manifest: false
+
+target_col: mortality
+bootstrap_iterations: 200
+n_boot: 1000
+bootstrap_seed: 42
+
+models: [logistic, random_forest, extra_trees, xgboost, lightgbm, catboost, ebm]
+
+feature_selection:
+  method: xgboost
+  max_features: 150
+
+xgboost_ablation:
+  n_estimators: 1000
+  early_stopping_rounds: 50
+
+model_configs:
+  lightgbm_gpu: false         # set true only if the local LightGBM build supports GPU
+  overrides: {}
+
+# Empty: configs/mafnet.yaml as it is.
+mafnet: {}
+
+stages:
+  storetime_report: true
+  train_suite: true
+  train_xgboost: true
+  train_benchmark: true
+  evaluate: true
+  report: true
+
+report:
+  final_summary: true
+
+paths: {}

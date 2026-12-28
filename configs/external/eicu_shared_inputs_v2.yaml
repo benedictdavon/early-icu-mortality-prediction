@@ -1,0 +1,350 @@
+# Shared-input specification v2: MIMIC-IV (training) -> eICU-CRD (external test).
+#
+# Machine-readable. Read by src/external/shared_inputs.py and validated by
+#   python tools/mimic_benchmark_v2.py check-spec --config configs/external/eicu_shared_inputs_v2.yaml ...
+# Contains no patient data. Lab turnaround medians live in the table named below and
+# are pinned by SHA-256; changing either file requires a new spec version.
+
+spec_id: mimic_eicu_shared_inputs
+version: 2
+frozen_on: "2026-11-29"
+supersedes:
+  path: configs/external/eicu_shared_inputs_v1.yaml
+  sha256: 6841dc36233aee73e17f95cc80f645d9a81550f0fd41e5cf295ff1cb0efee2e5   # LF-normalized; v1 is kept unchanged
+changes_from_v1:
+  - >
+    Lactate removed from every profile and from both sources (MIMIC and eICU), owner decision
+    recorded 2026-11-29. MIMIC's only lactate item with training data (50813) is a blood-gas
+    analyzer result (median turnaround 3 min), and the eICU lactate measurement pathway is
+    unverified, so no defensible availability estimate exists for eICU results. Lactate is
+    now listed under exclusions; channel orders after it moved up by one.
+  - >
+    No other rule changed: cohort, label, availability, turnaround table (same file and hash),
+    tabular summaries, observed indicators, excluded counts, temporal grid and sensitivity
+    rules are carried over from v1 verbatim.
+derived_from: docs/eicu_feasibility/decision_report.md   # local, aggregate-only feasibility report
+
+prediction:
+  cutoff_minutes: 360            # prediction time = ICU (unit) admission + 360 min
+  window_start_minutes: 0        # no lookback before ICU admission
+  outcome: death during the index hospitalization
+  label_values: {died: 1, survived: 0}
+  unknown_outcome: exclude       # never coded as a survivor
+
+cohort:
+  mimic:
+    source: processed/final_cohort.csv + processed/split_manifest.csv
+    rules:
+      - first ICU stay per subject chosen before any eligibility rule (cohort_selection.filter_first_stays)
+      - eligibility via cohort_selection.filter_eligible_stays at intime + 360 min
+      - "kept when outtime >= cutoff (exactly 360 min kept); excluded when deathtime < cutoff"
+      - label = admissions.hospital_expire_flag of the index hadm_id
+    split_manifest_sha256: 2c325b2d53fb301112b5a9a5ad2ddfe3b56bffded1b7bb5942e3b80085b41763
+    training_split: train
+  eicu:
+    reuses: [external.eicu_adapter.select_index_stays, cohort_selection.filter_eligible_stays]
+    qualifying_unittype: [Med-Surg ICU, MICU, SICU, Cardiac ICU, CCU-CTICU, CSICU, CTICU, Neuro ICU]
+    unitstaytype_excluded: []    # sensitivity only: drop 'stepdown/other' before choosing the first stay
+    hospitalization_order: hospitaldischargeyear (only cross-hospitalization chronology in eICU)
+    unit_order_within_hospitalization: [-hospitaladmitoffset, unitvisitnumber]
+    exclude_patient_when:
+      ambiguous_hospital_order: earliest discharge year holds more than one hospitalization
+      index_visit_not_1: index hospitalization has no unit visit 1 in the extract
+    records_required_from: [nurseCharting, vitalPeriodic, vitalAperiodic]
+    unit_discharge_rule: "kept when unitdischargeoffset >= 360 (exactly 360 kept)"
+    death_time: hospitaldischargeoffset when hospitaldischargestatus == Expired
+    death_rule: "excluded when death minute < 360 (exactly 360 kept)"
+    adult_rule: "after the six-hour and outcome rules, exclude stays with a recorded age < 18 (MIMIC training is adult; minimum age 19). A missing age keeps the stay with age missing."
+    min_age_years: 18
+    outcome_map: {Expired: 1, Alive: 0}   # any other value, including NULL, is unknown -> excluded
+
+availability:
+  mimic_chart:
+    observation_time: chartevents.charttime
+    availability_time: chartevents.storetime
+    rule: "intime <= charttime <= cutoff and charttime <= storetime <= cutoff; missing storetime -> excluded"
+    placement_time: charttime
+  mimic_lab:
+    observation_time: labevents.charttime (specimen draw)
+    availability_time: labevents.storetime (recorded result time)
+    rule: "intime <= charttime <= cutoff and charttime <= storetime <= cutoff; missing storetime -> excluded"
+    placement_time: storetime
+  eicu_chart:
+    observation_time: "<table>offset (nursingchartoffset, respchartoffset)"
+    availability_time: "<table>entryoffset (nursingchartentryoffset, respchartentryoffset)"
+    rule: "0 <= offset <= 360 and offset <= entry <= 360; missing offset or entry -> excluded"
+    placement_time: offset
+  eicu_lab:
+    observation_time: lab.labresultoffset (specimen draw)
+    availability_time: "max(labresultrevisedoffset, labresultoffset + frozen MIMIC median turnaround)"
+    rule: "0 <= draw <= 360 and available <= 360"
+    missing_or_inconsistent:
+      draw_missing: excluded
+      revised_missing: excluded        # no recorded entry time, so no availability evidence
+      revised_before_draw: excluded    # inconsistent timestamps
+      lab_turnaround_unresolved: excluded   # no fallback value is ever substituted
+    placement_time: available minute
+    assumption: >
+      A MIMIC median turnaround cannot prove when an individual eICU result was available.
+      The second term only stops a result being used at its draw time where the revised-entry
+      offset repeats the draw time. Results may still have been available earlier or later
+      than this rule assumes.
+  duplicates:
+    mimic: exact duplicate rows removed; several rows per (specimen_id, itemid) keep the earliest storetime
+    eicu: exact duplicate (stay, label, offset, entry, value) rows removed
+    tied_times: median of values sharing a stay, channel and placement minute
+
+lab_turnaround:
+  path: configs/external/mimic_lab_turnaround_v1.json
+  sha256: 053bd896717969faf7427625dd4b0125faeb72334adab115680c2fa520b56fd8  # LF-normalized
+  estimator: median of (storetime - charttime) minutes over valid training-patient pairs
+  population: "training-split index stays; draws with intime <= charttime <= cutoff, index hadm_id or null; storetime not restricted to the cutoff"
+  min_pairs: 100
+  min_patients: 50
+  pathway_rule: >
+    A MIMIC median is rejected (lab unresolved) when any of its MIMIC items belongs to a faster
+    measurement pathway than the eICU source can be assumed to use. In v1 that is any item in the
+    MIMIC d_labitems category 'Blood Gas' (analyzer results) mapped to the general eICU lab table.
+  reject_mimic_categories_for_eicu_lab_table: [Blood Gas]
+
+features:
+  tabular:
+    summaries: [first, last, min, max, mean]       # over distinct placement minutes
+    observed_indicator: included                   # <channel>__observed = 1 if any eligible value by hour 6
+    measurement_count: excluded
+    rationale: >
+      Charting frequency differs across sources (MIMIC nurse-validated charting vs eICU nurse
+      and interfaced charting; GCS median 2 vs 1 observations by hour 6), so counts are not
+      shared. The binary observed indicator is kept so logistic regression, XGBoost and MAFNet
+      see the same information; feed-level missingness is handled by the sensitivity rule.
+    missing_value: NaN (XGBoost native); logistic regression imputes the MIMIC training median and uses the observed indicator
+    static_missing: NaN with observed indicator
+  temporal:
+    step_minutes: 15
+    n_steps: 24
+    step_index: "floor(placement_minute / 15), clipped to 23 so minute 360 joins the last step"
+    value: last value in the step (median at tied minutes)
+    mask: 1 where the step has an eligible value
+    forward_fill: none in the spec (model-side choice, fitted on MIMIC training only)
+    static_branch: profile static channels, same values as tabular
+  same_observations: tabular summaries and temporal steps are computed from one eligible-event table per stay
+
+sensitivity:
+  coincident_entry_feeds:
+    applies_to_tables: [nurseCharting, respiratoryCharting]
+    grouping_key: hospitalid     # grouping key of uncertain meaning in the demo; provenance unverified
+    flag_unit: [hospitalid, channel group]   # groups: vital, arterial, neuro, respiratory
+    min_rows: 20
+    rule: >
+      For each (hospitalid, channel group), take every in-window row of the profile's Tier 1
+      channels in that group among the scored cohort's stays. Flag the pair when every row has
+      entry offset == observation offset, or when it has fewer than min_rows rows so the entry
+      times cannot be checked. Grouping by channel group rather than table keeps a hospital with
+      interfaced vitals but hand-entered GCS from escaping the flag.
+    analysis: >
+      S1 (stay level) drops a stay when any of its own eligible Tier 1 observations comes from a
+      flagged (hospitalid, channel group) pair, and scores the rest. A hospital-level version (drop every
+      stay at a flagged hospital) was rejected because sparse respiratory feeds would flag most
+      hospitals for patients who have no respiratory rows.
+    outcome_free: true           # computed from timestamps only, before any outcome is read
+  stepdown_other: rerun the cohort with unitstaytype 'stepdown/other' removed before the first-stay choice
+
+static_channels:
+  - {name: age, order: 1, unit: years, valid_range: [18, 90],
+     mimic: "patients.anchor_age + (admission year - anchor_year); > 89 -> 90 (demographics.extract_demographics)",
+     eicu: "patient.age; '> 89' -> 90; other text -> missing",
+     availability: known at unit admission}
+  - {name: sex_male, order: 2, unit: binary, valid_range: [0, 1],
+     mimic: "patients.gender M=1 F=0", eicu: "patient.gender Male=1 Female=0; other -> missing",
+     availability: known at unit admission}
+  - {name: hours_in_hospital_before_icu, order: 3, unit: hours, valid_range: [0, 8760],
+     mimic: "(icustays.intime - admissions.admittime) / 3600 s; negative -> missing",
+     eicu: "-patient.hospitaladmitoffset / 60; negative -> missing",
+     availability: known at unit admission}
+
+channels:
+  # ---- Tier 1: nurse-charted vital signs ------------------------------------------------
+  - {name: heart_rate, order: 4, tier: 1, group: vital, unit: bpm, valid_range: [20, 300],
+     mimic: {table: chartevents, itemids: [220045], value: valuenum},
+     eicu: {table: nurseCharting, label: Heart Rate, name: Heart Rate, value: nursingchartvalue}}
+  - {name: resp_rate, order: 5, tier: 1, group: vital, unit: breaths/min, valid_range: [1, 80],
+     mimic: {table: chartevents, itemids: [220210], value: valuenum},
+     eicu: {table: nurseCharting, label: Respiratory Rate, name: Respiratory Rate, value: nursingchartvalue}}
+  - {name: nibp_systolic, order: 6, tier: 1, group: vital, unit: mmHg, valid_range: [30, 300],
+     mimic: {table: chartevents, itemids: [220179], value: valuenum},
+     eicu: {table: nurseCharting, label: Non-Invasive BP, name: Non-Invasive BP Systolic, value: nursingchartvalue}}
+  - {name: nibp_diastolic, order: 7, tier: 1, group: vital, unit: mmHg, valid_range: [10, 200],
+     mimic: {table: chartevents, itemids: [220180], value: valuenum},
+     eicu: {table: nurseCharting, label: Non-Invasive BP, name: Non-Invasive BP Diastolic, value: nursingchartvalue}}
+  - {name: nibp_mean, order: 8, tier: 1, group: vital, unit: mmHg, valid_range: [20, 250],
+     mimic: {table: chartevents, itemids: [220181], value: valuenum},
+     eicu: {table: nurseCharting, label: Non-Invasive BP, name: Non-Invasive BP Mean, value: nursingchartvalue}}
+  - {name: spo2, order: 9, tier: 1, group: vital, unit: "%", valid_range: [50, 100],
+     mimic: {table: chartevents, itemids: [220277], value: valuenum},
+     eicu: {table: nurseCharting, label: O2 Saturation, name: O2 Saturation, value: nursingchartvalue}}
+  - {name: temperature_c, order: 10, tier: 1, group: vital, unit: Celsius, valid_range: [25, 45],
+     mimic: {table: chartevents, itemids: [223762, 223761], value: valuenum,
+             conversion: "223761 (Fahrenheit): (F - 32) * 5/9; 223762 already Celsius"},
+     eicu: {table: nurseCharting, label: Temperature, name: Temperature (C), value: nursingchartvalue,
+            conversion: "use the Celsius row only; the paired Fahrenheit row is the same reading"}}
+  - {name: abp_systolic, order: 11, tier: 1, group: arterial, unit: mmHg, valid_range: [30, 300],
+     mimic: {table: chartevents, itemids: [220050], value: valuenum},
+     eicu: {table: nurseCharting, label: Invasive BP, name: Invasive BP Systolic, value: nursingchartvalue}}
+  - {name: abp_diastolic, order: 12, tier: 1, group: arterial, unit: mmHg, valid_range: [10, 200],
+     mimic: {table: chartevents, itemids: [220051], value: valuenum},
+     eicu: {table: nurseCharting, label: Invasive BP, name: Invasive BP Diastolic, value: nursingchartvalue}}
+  - {name: abp_mean, order: 13, tier: 1, group: arterial, unit: mmHg, valid_range: [20, 250],
+     mimic: {table: chartevents, itemids: [220052], value: valuenum},
+     eicu: {table: nurseCharting, label: Invasive BP, name: Invasive BP Mean, value: nursingchartvalue}}
+  # ---- Tier 1: neurologic ----------------------------------------------------------------
+  - {name: gcs_eye, order: 14, tier: 1, group: neuro, unit: score 1-4, valid_range: [1, 4], integer: true,
+     mimic: {table: chartevents, itemids: [220739], value: valuenum},
+     eicu: {table: nurseCharting, label: Glasgow coma score, name: Eyes, value: nursingchartvalue},
+     rule: "component only; never summed into a total; non-numeric text (e.g. 'Unable to score due to medication') -> missing"}
+  - {name: gcs_verbal, order: 15, tier: 1, group: neuro, unit: score 1-5, valid_range: [1, 5], integer: true,
+     mimic: {table: chartevents, itemids: [223900], value: valuenum},
+     eicu: {table: nurseCharting, label: Glasgow coma score, name: Verbal, value: nursingchartvalue},
+     rule: "component only; MIMIC rows keep their recorded valuenum whatever the text (the validator cross-tabulates text vs valuenum, including 'No Response-ETT'); eICU cannot separate intubated patients from verbal = 1"}
+  - {name: gcs_motor, order: 16, tier: 1, group: neuro, unit: score 1-6, valid_range: [1, 6], integer: true,
+     mimic: {table: chartevents, itemids: [223901], value: valuenum},
+     eicu: {table: nurseCharting, label: Glasgow coma score, name: Motor, value: nursingchartvalue},
+     rule: component only; never summed into a total}
+  - {name: rass, order: 17, tier: 1, group: neuro, unit: score -5..4, valid_range: [-5, 4], integer: true,
+     mimic: {table: chartevents, itemids: [228096], value: valuenum},
+     eicu: {table: nurseCharting, label: Sedation Scale/Score/Goal, name: Sedation Score, value: nursingchartvalue,
+            pairing: "kept only when the same stay and nursingchartoffset charts 'Sedation Scale' = 'RASS'; conflicting scale rows at one time drop that time; MAAS, SAS, Ramsay and unpaired scores are dropped"}}
+  # ---- Tier 1: respiratory support ------------------------------------------------------------
+  - {name: fio2_percent, order: 18, tier: 1, group: respiratory, unit: "%", valid_range: [20, 100],
+     mimic: {table: chartevents, itemids: [223835], value: valuenum},
+     eicu: {table: respiratoryCharting, label: FiO2, value: respchartvalue},
+     conversion: "values in [0.2, 1] are fractions -> x 100 (both sources); then keep 20-100"}
+  - {name: o2_flow, order: 19, tier: 1, group: respiratory, unit: L/min, valid_range: [0, 80],
+     mimic: {table: chartevents, itemids: [223834], value: valuenum},
+     eicu: {table: respiratoryCharting, label: LPM O2, value: respchartvalue}}
+  - {name: tidal_volume_set, order: 20, tier: 1, group: respiratory, unit: mL, valid_range: [50, 2000],
+     mimic: {table: chartevents, itemids: [224684], value: valuenum},
+     eicu: {table: respiratoryCharting, label: Tidal Volume (set), value: respchartvalue}}
+  - {name: peak_inspiratory_pressure, order: 21, tier: 1, group: respiratory, unit: cmH2O, valid_range: [1, 100],
+     mimic: {table: chartevents, itemids: [224695], value: valuenum},
+     eicu: {table: respiratoryCharting, label: Peak Insp. Pressure, value: respchartvalue}}
+  - {name: plateau_pressure, order: 22, tier: 1, group: respiratory, unit: cmH2O, valid_range: [1, 80],
+     mimic: {table: chartevents, itemids: [224696], value: valuenum},
+     eicu: {table: respiratoryCharting, label: Plateau Pressure, value: respchartvalue}}
+  - {name: resp_rate_total, order: 23, tier: 1, group: respiratory, unit: breaths/min, valid_range: [1, 80],
+     mimic: {table: chartevents, itemids: [224690], value: valuenum},
+     eicu: {table: respiratoryCharting, label: Total RR, value: respchartvalue}}
+  # ---- Tier 2: laboratory (availability proxy on eICU) ---------------------------------------
+  # mimic.unit is labevents.valueuom; eicu.units lists accepted lab.labmeasurenamesystem values
+  # (blank accepted). Rows with any other unit are excluded and counted.
+  - {name: bun, order: 24, tier: 2, group: lab, unit: mg/dL, valid_range: [0.5, 300],
+     mimic: {table: labevents, itemids: [51006], unit: mg/dL}, eicu: {table: lab, labname: BUN, units: [mg/dL]}}
+  - {name: creatinine, order: 25, tier: 2, group: lab, unit: mg/dL, valid_range: [0.05, 30],
+     mimic: {table: labevents, itemids: [50912], unit: mg/dL}, eicu: {table: lab, labname: creatinine, units: [mg/dL]}}
+  - {name: glucose, order: 26, tier: 2, group: lab, unit: mg/dL, valid_range: [5, 3000],
+     mimic: {table: labevents, itemids: [50931], unit: mg/dL}, eicu: {table: lab, labname: glucose, units: [mg/dL]},
+     note: "laboratory glucose only; eICU 'bedside glucose' is a separate test and excluded"}
+  - {name: sodium, order: 27, tier: 2, group: lab, unit: mmol/L, valid_range: [90, 200],
+     mimic: {table: labevents, itemids: [50983], unit: mEq/L}, eicu: {table: lab, labname: sodium, units: [mmol/L, mEq/L]},
+     conversion: "mEq/L == mmol/L for a monovalent ion"}
+  - {name: potassium, order: 28, tier: 2, group: lab, unit: mmol/L, valid_range: [1, 12],
+     mimic: {table: labevents, itemids: [50971], unit: mEq/L}, eicu: {table: lab, labname: potassium, units: [mmol/L, mEq/L]},
+     conversion: "mEq/L == mmol/L"}
+  - {name: chloride, order: 29, tier: 2, group: lab, unit: mmol/L, valid_range: [50, 160],
+     mimic: {table: labevents, itemids: [50902], unit: mEq/L}, eicu: {table: lab, labname: chloride, units: [mmol/L, mEq/L]},
+     conversion: "mEq/L == mmol/L"}
+  - {name: bicarbonate, order: 30, tier: 2, group: lab, unit: mmol/L, valid_range: [1, 60],
+     mimic: {table: labevents, itemids: [50882], unit: mEq/L}, eicu: {table: lab, labname: bicarbonate, units: [mmol/L, mEq/L]},
+     note: "eICU 'HCO3' (blood gas) and 'Total CO2' are different names and excluded"}
+  - {name: anion_gap, order: 31, tier: 2, group: lab, unit: mmol/L, valid_range: [-10, 80],
+     mimic: {table: labevents, itemids: [50868], unit: mEq/L}, eicu: {table: lab, labname: anion gap, units: [mmol/L, mEq/L]}}
+  - {name: wbc, order: 32, tier: 2, group: lab, unit: K/uL, valid_range: [0, 500],
+     mimic: {table: labevents, itemids: [51301], unit: K/uL}, eicu: {table: lab, labname: WBC x 1000, units: [K/mcL, K/uL]}}
+  - {name: hemoglobin, order: 33, tier: 2, group: lab, unit: g/dL, valid_range: [1, 25],
+     mimic: {table: labevents, itemids: [51222], unit: g/dL}, eicu: {table: lab, labname: Hgb, units: [g/dL]}}
+  - {name: hematocrit, order: 34, tier: 2, group: lab, unit: "%", valid_range: [5, 75],
+     mimic: {table: labevents, itemids: [51221], unit: "%"}, eicu: {table: lab, labname: Hct, units: ["%"]}}
+  - {name: platelets, order: 35, tier: 2, group: lab, unit: K/uL, valid_range: [1, 2000],
+     mimic: {table: labevents, itemids: [51265], unit: K/uL}, eicu: {table: lab, labname: platelets x 1000, units: [K/mcL, K/uL]}}
+  - {name: bilirubin_total, order: 36, tier: 2, group: lab, unit: mg/dL, valid_range: [0, 80],
+     mimic: {table: labevents, itemids: [50885], unit: mg/dL}, eicu: {table: lab, labname: total bilirubin, units: [mg/dL]}}
+  - {name: alkaline_phosphatase, order: 37, tier: 2, group: lab, unit: U/L, valid_range: [1, 5000],
+     mimic: {table: labevents, itemids: [50863], unit: IU/L}, eicu: {table: lab, labname: alkaline phos., units: [Units/L, IU/L, U/L]}}
+  - {name: inr, order: 38, tier: 2, group: lab, unit: ratio, valid_range: [0.5, 20],
+     mimic: {table: labevents, itemids: [51237, 51675], unit: null}, eicu: {table: lab, labname: PT - INR, units: [ratio]}}
+  - {name: alt, order: 39, tier: 2, group: lab, unit: U/L, valid_range: [1, 20000],
+     mimic: {table: labevents, itemids: [50861], unit: IU/L}, eicu: {table: lab, labname: ALT (SGPT), units: [Units/L, IU/L, U/L]}}
+  - {name: ast, order: 40, tier: 2, group: lab, unit: U/L, valid_range: [1, 30000],
+     mimic: {table: labevents, itemids: [50878], unit: IU/L}, eicu: {table: lab, labname: AST (SGOT), units: [Units/L, IU/L, U/L]}}
+  - {name: albumin, order: 41, tier: 2, group: lab, unit: g/dL, valid_range: [0.5, 7],
+     mimic: {table: labevents, itemids: [50862], unit: g/dL}, eicu: {table: lab, labname: albumin, units: [g/dL]}}
+  - {name: calcium_total, order: 42, tier: 2, group: lab, unit: mg/dL, valid_range: [2, 20],
+     mimic: {table: labevents, itemids: [50893], unit: mg/dL}, eicu: {table: lab, labname: calcium, units: [mg/dL]}}
+  - {name: magnesium, order: 43, tier: 2, group: lab, unit: mg/dL, valid_range: [0.3, 10],
+     mimic: {table: labevents, itemids: [50960], unit: mg/dL}, eicu: {table: lab, labname: magnesium, units: [mg/dL]}}
+  - {name: phosphate, order: 44, tier: 2, group: lab, unit: mg/dL, valid_range: [0.2, 25],
+     mimic: {table: labevents, itemids: [50970], unit: mg/dL}, eicu: {table: lab, labname: phosphate, units: [mg/dL]}}
+  - {name: ptt, order: 45, tier: 2, group: lab, unit: sec, valid_range: [10, 200],
+     mimic: {table: labevents, itemids: [51275], unit: sec}, eicu: {table: lab, labname: PTT, units: [sec]}}
+  - {name: rdw, order: 46, tier: 2, group: lab, unit: "%", valid_range: [5, 40],
+     mimic: {table: labevents, itemids: [51277], unit: "%"}, eicu: {table: lab, labname: RDW, units: ["%"]}}
+
+profiles:
+  primary:
+    description: Tier 1 + the 23 resolved Tier 2 laboratory channels (lactate excluded in v2)
+    static: [age, sex_male, hours_in_hospital_before_icu]
+    tiers: [1, 2]
+  tier1_sensitivity:
+    description: Tier 1 only (prespecified sensitivity profile)
+    static: [age, sex_male, hours_in_hospital_before_icu]
+    tiers: [1]
+
+# Carried forward from the feasibility crosswalk. A profile that names any of these is invalid.
+exclusions:
+  - {name: gcs_total, reason: never derived; components only}
+  - {name: gcs_verbal_ett, reason: no eICU ETT/unscorable code on the verbal component}
+  - {name: gcs_physical_exam, reason: physicalExam has one entry offset; exam time unknown}
+  - {name: gcs_best_response_labels, reason: site-specific labels; entry always equals chart offset}
+  - {name: rass_unpaired_labels, reason: standalone 'RASS'/'SEDATION SCORE' labels have no verified scale}
+  - {name: pupil_reactivity, reason: nurseAssessment feed at about 12 of 186 hospitals}
+  - {name: pupil_size, reason: nurseAssessment feed only}
+  - {name: follows_commands, reason: no eICU item}
+  - {name: consciousness, reason: vocabulary differs; nurseAssessment feed only}
+  - {name: gag_cough_reflex, reason: eICU combines gag and cough; feed limited}
+  - {name: cough_effort, reason: extra level; feed limited}
+  - {name: motor_limb, reason: no eICU item on the MIMIC scale}
+  - {name: strength_limb, reason: wording differs; feed limited}
+  - {name: braden, reason: nurseAssessment feed only}
+  - {name: cap_refill, reason: different threshold, no laterality}
+  - {name: orientation, reason: different representation}
+  - {name: speech, reason: different vocabulary}
+  - {name: facial_droop, reason: no laterality; feed limited}
+  - {name: oxygen_device, reason: free-text vocabulary, no one-to-one map}
+  - {name: vent_mode, reason: charted at very few sites}
+  - {name: breathing_pattern_effort, reason: vocabulary differs}
+  - {name: peep_set, reason: eICU label does not say set or measured}
+  - {name: tidal_volume_observed, reason: patient vs machine exhaled labels}
+  - {name: minute_volume, reason: ambiguous source label}
+  - {name: heart_rate_vitalperiodic, reason: unvalidated monitor medians, no entry time}
+  - {name: vasoactive_start, reason: infusionDrug has one offset and rate snapshots}
+  - {name: sedative_start, reason: as above}
+  - {name: rhythm, reason: physician exam entry; vocabulary differs}
+  - {name: skin_temp_color, reason: feed limited}
+  - {name: edema, reason: different grading}
+  - {name: activity_tolerance, reason: no eICU item}
+  - {name: medical_cv_history, reason: item lists differ}
+  - {name: first_careunit, reason: no eICU unittype matches a MIMIC training level}
+  - {name: admission_location, reason: vocabulary differs}
+  - {name: admission_type, reason: no eICU field}
+  - {name: prior_history_codes, reason: constant in the MIMIC extract; no eICU source}
+  - {name: bmi, reason: missing for every MIMIC stay}
+  - {name: troponin_t, reason: most eICU sites report troponin I}
+  - {name: blood_gas_ph, reason: specimen type differs (eICU arterial, MIMIC any)}
+  - {name: blood_gas_pco2, reason: specimen type differs}
+  - {name: blood_gas_po2, reason: specimen type differs}
+  - {name: base_excess, reason: specimen type differs}
+  - {name: bedside_glucose, reason: point-of-care test, not laboratory glucose}
+  - {name: ntprobnp, reason: eICU has BNP, a different assay}
+  - {name: neutrophils_abs, reason: no eICU item}
+  - {name: rdw_sd, reason: no eICU item}
+  - {name: measurement_count, reason: charting frequency differs across sources}
+  - {name: lactate, reason: "v2 owner decision: MIMIC's only usable item (50813) is a blood-gas analyzer result with a 3-min median turnaround and the eICU lactate pathway is unverified, so no defensible availability estimate exists; removed from MIMIC and eICU inputs alike"}

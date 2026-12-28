@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 from data.temporal_dataset import TemporalFusionDataset
 from evaluation.mafnet_eval import predict_mafnet_probabilities
 from models.mafnet import MAFNet
-from training.losses import compute_pos_weight
+from training.losses import TemporalTiming, compute_pos_weight
 from training.train_mafnet import train_mafnet_from_frames, train_mafnet_one_epoch
 
 
@@ -51,6 +51,7 @@ def test_one_synthetic_epoch_runs_without_nans_and_predicts_probabilities():
         model,
         loader,
         optimizer,
+        temporal_timing=TemporalTiming(bin_hours=0.25, window_hours=6.0, delta_clip_hours=6.0),
         pos_weight=compute_pos_weight(dataset.y),
     )
     y_true, probabilities = predict_mafnet_probabilities(model, loader)
@@ -109,11 +110,15 @@ def test_mafnet_training_runner_writes_local_aggregate_artifacts(tmp_path):
             "mortality": np.asarray([0, 1] * (n_rows // 2)),
             "age": np.linspace(45, 85, n_rows),
             "gender": np.where(stay_ids % 2 == 0, "F", "M"),
+            "gender_numeric": (stay_ids % 2 == 1).astype(float),
+            "prev_dx_count_total": np.arange(n_rows) % 3,
+            "prior_metastatic_cancer": (np.arange(n_rows) % 5 == 0).astype(int),
             "lactate_max": 1.0 + (np.arange(n_rows) % 5) * 0.5,
             "map_min": 65.0 + (np.arange(n_rows) % 4),
         }
     )
 
+    events["event_time"] = events["charttime"]
     result = train_mafnet_from_frames(
         events,
         cohort,
