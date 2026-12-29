@@ -290,8 +290,8 @@ the [README](../README.md).
 This project began as a group assignment for the Artificial Intelligence Capstone
 (人工智慧總整與實作) 2025 at National Yang Ming Chiao Tung University, taught by
 王才沛. My teammates on the original assignment were Tymofii Voitekh (提姆西)
-and Jorge Tyrakowski (狄豪飛). The implementation and analyses in this repository
-are my own.
+and Jorge Tyrakowski (狄豪飛). The audit and everything after it are my own work,
+done after the course with Claude Code as a coding assistant.
 
 ## References
 

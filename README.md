@@ -66,6 +66,9 @@ from the 0.483 above.
 - Neurologic assessments mattered most. Shuffling them lowered validation AP by
   0.249 ([ablation](docs/reports/bedside_benchmark.md#which-inputs-helped-validation)).
 - The hybrid's extra 0.006 AP is within noise (95% CI −0.003 to 0.015).
+- The hybrid's predicted risks are well calibrated: slope 1.03 and expected calibration
+  error 0.019. They run slightly low overall, at 16.8% predicted against 18.2% observed
+  ([calibration](docs/reports/bedside_benchmark.md#calibration)).
 - AUROC is 0.81 to 0.89 across age groups, sexes and ICU units. One alert threshold
   still catches 90% of deaths at age 80 and over but only 67% under 50
   ([subgroups](docs/reports/subgroup_analysis.md)).
@@ -157,10 +160,13 @@ report/      full written report and aggregate subgroup results
 
 This started as a group assignment for the Artificial Intelligence Capstone
 (人工智慧總整與實作) 2025 at National Yang Ming Chiao Tung University, taught by
-王才沛. The course supplied the research question and the MIMIC-IV extract. The
-audit and everything after it are my own work. My teammates on the original
-assignment are credited in the [report](report/REPORT.md#acknowledgments), and the
-original pipeline is kept at the git tag `legacy-pipeline`.
+王才沛. The course supplied the research question and the MIMIC-IV extract. My
+teammates on the original assignment are credited in the
+[report](report/REPORT.md#acknowledgments), and the original pipeline is kept at the
+git tag `legacy-pipeline`.
+
+The audit and everything after it are my own work, done after the course with Claude
+Code as a coding assistant.
 
 The code is under the [MIT License](LICENSE). MIMIC-IV and eICU-CRD are not
 included; PhysioNet's credentialed data licenses govern their use.
